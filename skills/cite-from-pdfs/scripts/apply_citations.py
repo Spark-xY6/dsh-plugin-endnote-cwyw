@@ -63,6 +63,7 @@ def check_delivery(docx, source, sync, positions, candidate_snapshot, style, req
     result = audit(
         docx, base=source, expect_main=len(positions), expect_references=len(record_ids),
         expect_record_ids=record_ids, expect_style=style, require_superscript=require_superscript,
+        database=candidate_snapshot,
     )
     if result["status"] != "PASS":
         raise RuntimeError(f"Final CWYW audit failed: {[key for key, ok in result['checks'].items() if not ok]}")
@@ -259,6 +260,18 @@ def finalize(work, ready):
         "rebound_existing_citations": ready["rebound_existing_citations"],
         "verified_pages": ready["verified_pages"],
         "source_sha256": source_hash, "source_library_signature": signature, "word": proof,
+        "status_scope": "Prepared citation placement, identity, source preservation and native formatting; see verification for untested operations",
+        "verification": {
+            "citation_identity_and_positions": "PASS",
+            "original_sources_unchanged": "PASS",
+            "embedded_media_preserved": "PASS",
+            "native_format": report.get("verification", {}).get("native_format", {}).get("status", "UNVERIFIED"),
+            "native_recovery": report.get("verification", {}).get("native_recovery", {}).get("status", "UNVERIFIED"),
+            "native_reopen": "UNVERIFIED",
+            "native_delete_refresh_reinsert": "UNVERIFIED",
+            "visual_pagination": "UNVERIFIED",
+            "preexisting_attachment_availability": "UNVERIFIED",
+        },
     })
 
 

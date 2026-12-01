@@ -11,14 +11,18 @@ import hashlib
 import json
 import posixpath
 import re
+import sqlite3
 import sys
 import zipfile
+from contextlib import closing
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
+CONTENT_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
+OFFICE_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
 W = f"{{{W_NS}}}"
 TEMPORARY_CITATION_RE = re.compile(
     r"\{[^{}#\r\n]+?#\d+(?:\s*;[^{}#\r\n]*?#\d+)*\}"
@@ -69,7 +73,14 @@ def validate_relationships(members: dict[str, bytes]) -> list[dict[str, str]]:
         if not name.endswith(".rels"):
             continue
         root = ET.fromstring(data)
+        if root.tag != f"{{{REL_NS}}}Relationships":
+            missing.append({"rels": name, "id": "", "target": "INVALID_RELATIONSHIPS_ROOT"})
+        seen_ids = set()
         for relationship in root.findall(f"{{{REL_NS}}}Relationship"):
+            rid = relationship.get("Id", "")
+            if not rid or rid in seen_ids or not relationship.get("Type") or not relationship.get("Target"):
+                missing.append({"rels": name, "id": rid, "target": "INVALID_OR_DUPLICATE_RELATIONSHIP"})
+            seen_ids.add(rid)
             if relationship.get("TargetMode") == "External":
                 continue
             target = relationship_target(name, relationship.get("Target", ""))
@@ -82,6 +93,72 @@ def validate_relationships(members: dict[str, bytes]) -> list[dict[str, str]]:
                     }
                 )
     return missing
+
+
+def validate_opc(members: dict[str, bytes]) -> list[str]:
+    """Require a connected Word package and content-type mappings, not loose XML."""
+    errors = []
+    roots = {}
+    for name in ("[Content_Types].xml", "_rels/.rels", "word/_rels/document.xml.rels"):
+        if name not in members:
+            errors.append(f"Missing OPC part: {name}")
+            continue
+        try:
+            roots[name] = ET.fromstring(members[name])
+        except ET.ParseError:
+            errors.append(f"Malformed OPC part: {name}")
+    content_types = roots.get("[Content_Types].xml")
+    if content_types is not None:
+        if content_types.tag != f"{{{CONTENT_NS}}}Types":
+            errors.append("Invalid content-types root element or namespace")
+        defaults, overrides = {}, {}
+        for node in content_types:
+            media_type = (node.get("ContentType") or "").strip()
+            if not media_type or "/" not in media_type:
+                errors.append("Empty or invalid OPC ContentType")
+            if node.tag == f"{{{CONTENT_NS}}}Default":
+                extension = (node.get("Extension") or "").casefold()
+                if not extension or "/" in extension or "." in extension or extension in defaults:
+                    errors.append("Invalid or duplicate content-type extension")
+                defaults[extension] = media_type
+            elif node.tag == f"{{{CONTENT_NS}}}Override":
+                part = node.get("PartName") or ""
+                if not part.startswith("/") or part[1:] not in members or part in overrides:
+                    errors.append(f"Invalid, missing, or duplicate override part: {part}")
+                overrides[part] = media_type
+            else:
+                errors.append("Unsupported content-types child element")
+        mapped = {}
+        for name in members:
+            if name == "[Content_Types].xml" or name.endswith("/"):
+                continue
+            mapped[name] = overrides.get("/" + name) or defaults.get(name.rsplit(".", 1)[-1].casefold())
+            if not mapped[name]:
+                errors.append(f"No content-type mapping for {name}")
+        required_types = {
+            "word/document.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+            "word/settings.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml",
+        }
+        required_types.update({name: "application/vnd.openxmlformats-package.relationships+xml"
+                               for name in members if name.endswith(".rels")})
+        for name, expected in required_types.items():
+            if mapped.get(name) != expected:
+                errors.append(f"Incorrect content type for {name}")
+    for rel_name, suffix, target in (
+        ("_rels/.rels", "officeDocument", "word/document.xml"),
+        ("word/_rels/document.xml.rels", "settings", "word/settings.xml"),
+    ):
+        root = roots.get(rel_name)
+        if root is None:
+            continue
+        if root.tag != f"{{{REL_NS}}}Relationships":
+            errors.append(f"Invalid relationships root: {rel_name}")
+        links = [node for node in root.findall(f"{{{REL_NS}}}Relationship") if node.get("Type") == OFFICE_REL + suffix]
+        if len(links) != 1 or links[0].get("TargetMode") == "External" or relationship_target(
+            rel_name, links[0].get("Target", "")
+        ) != target:
+            errors.append(f"Expected one internal {suffix} relationship to {target}")
+    return errors
 
 
 def decode_field_data(text: str) -> str:
@@ -100,6 +177,62 @@ def record_ids(text: str) -> set[int]:
     return {int(value) for value in values}
 
 
+def endnote_records(text: str) -> tuple[list[dict[str, object]], list[str]]:
+    """Parse the embedded records; marker strings alone are not metadata."""
+    payloads = re.findall(r"<EndNote(?:\s[^>]*)?>.*?</EndNote>", text, flags=re.DOTALL)
+    if len(payloads) != 1:
+        return [], ["Expected exactly one embedded EndNote XML payload"]
+    try:
+        root = ET.fromstring(payloads[0])
+    except ET.ParseError as exc:
+        return [], [f"Invalid embedded EndNote XML: {exc}"]
+    cites = root.findall("Cite")
+    if not cites:
+        return [], ["Embedded EndNote XML contains no Cite records"]
+    records, errors = [], []
+    for index, cite in enumerate(cites, 1):
+        record = cite.find("record")
+        rid_text = cite.findtext("RecNum", "").strip()
+        if record is None or not rid_text.isdecimal() or int(rid_text) <= 0:
+            errors.append(f"Cite {index}: missing record or positive RecNum")
+            continue
+        rid = int(rid_text)
+        embedded_id = record.findtext("rec-number", "").strip()
+        if embedded_id and embedded_id != rid_text:
+            errors.append(f"Cite {index}: record number conflicts with RecNum")
+        title_node = record.find("./titles/title")
+        title = "".join(title_node.itertext()).strip() if title_node is not None else ""
+        authors = ["".join(node.itertext()).strip()
+                   for node in record.findall("./contributors/authors/author")]
+        authors = [author for author in authors if author]
+        year = (record.findtext("./dates/year") or "").strip()
+        doi = record.findtext("electronic-resource-num", "").strip()
+        accession = record.findtext("accession-num", "").strip()
+        # Anonymous works can carry a title/year and a persistent identifier.
+        # Do not use Cite/Author or Cite/Year as a substitute for missing record data.
+        if not title or not year or not (authors or doi or accession):
+            errors.append(f"Cite {index}: record needs title, year, and author or persistent identifier")
+        keys = record.findall("./foreign-keys/key")
+        en_keys = [node for node in keys if node.get("app") == "EN"]
+        if any((node.text or "").strip() != rid_text for node in en_keys):
+            errors.append(f"Cite {index}: EndNote foreign key conflicts with RecNum")
+        libraries = sorted({node.get("db-id") for node in en_keys
+                            if node.get("db-id") and (node.text or "").strip() == rid_text})
+        first = authors[0] if authors else ""
+        family = first.split(",", 1)[0].strip()
+        if "," not in first and " " in first:
+            family = first.rsplit(" ", 1)[-1]
+        records.append({
+            "original_id": rid, "library_ids": libraries, "title": title,
+            "raw_authors": authors, "first_author_family": family, "year": year,
+            "doi": doi, "accession_number": accession,
+            "name_of_database": record.findtext("remote-database-name", ""),
+            "journal": record.findtext("./periodical/full-title") or record.findtext("./titles/secondary-title", ""),
+            "volume": record.findtext("volume", ""), "pages": record.findtext("pages", ""),
+        })
+    return records, errors
+
+
 def parse_fields(document_xml: bytes) -> dict[str, object]:
     root = ET.fromstring(document_xml)
     stack: list[dict[str, object]] = []
@@ -107,6 +240,7 @@ def parse_fields(document_xml: bytes) -> dict[str, object]:
     visible_parts: list[str] = []
     deleted_parts: list[str] = []
     paragraph_index = 0
+    stack_errors = 0
 
     for paragraph in root.iter(W + "p"):
         paragraph_index += 1
@@ -138,6 +272,8 @@ def parse_fields(document_xml: bytes) -> dict[str, object]:
                         stack[-1]["separated"] = True
                     elif kind == "end" and stack:
                         completed.append(stack.pop())
+                    elif kind in {"end", "separate"}:
+                        stack_errors += 1
                 elif child.tag == W + "instrText" and stack:
                     stack[-1]["code_parts"].append(child.text or "")
                 elif child.tag == W + "t":
@@ -161,6 +297,8 @@ def parse_fields(document_xml: bytes) -> dict[str, object]:
         data = str(field["data"])
         metadata = code + data
         ids = sorted(record_ids(metadata))
+        is_main = code.startswith("ADDIN EN.CITE") and not code.startswith("ADDIN EN.CITE.DATA")
+        embedded_records, metadata_errors = endnote_records(metadata) if is_main else ([], [])
         ordered_paragraphs = [
             "".join(parts).strip()
             for _, parts in sorted(field["result_paragraph_texts"].items())
@@ -174,8 +312,9 @@ def parse_fields(document_xml: bytes) -> dict[str, object]:
                 "result_paragraphs_ordered": ordered_paragraphs,
                 "all_nonempty_result_runs_superscript": bool(field["result_superscript"])
                 and all(field["result_superscript"]),
-                "has_endnote_xml": "<EndNote>" in metadata
-                and "<record>" in metadata,
+                "has_endnote_xml": bool(embedded_records) and not metadata_errors,
+                "embedded_records": embedded_records,
+                "metadata_errors": metadata_errors,
                 "record_ids": ids,
             }
         )
@@ -203,7 +342,7 @@ def parse_fields(document_xml: bytes) -> dict[str, object]:
         {record_id for field in main for record_id in field["record_ids"]}
     )
     return {
-        "balanced_field_stack": not stack,
+        "balanced_field_stack": not stack and not stack_errors,
         "all_fields": fields,
         "main_citation_fields": len(main),
         "citation_data_fields": len(data_fields),
@@ -214,6 +353,10 @@ def parse_fields(document_xml: bytes) -> dict[str, object]:
         "main_fields_with_endnote_metadata": sum(
             bool(field["has_endnote_xml"]) for field in main
         ),
+        "metadata_errors": [
+            {"field_index": index, "errors": field["metadata_errors"]}
+            for index, field in enumerate(main, 1) if field["metadata_errors"]
+        ],
         "all_main_citations_superscript": bool(main)
         and all(field["all_nonempty_result_runs_superscript"] for field in main),
         "record_ids_from_fields": ids_from_fields,
@@ -249,6 +392,13 @@ def restore_media_from_base(docx: Path, base: Path, out_path: Path) -> list[str]
     _, base_members, base_bad = read_package(base)
     if base_bad is not None:
         raise RuntimeError(f"Base DOCX has corrupt zip member: {base_bad}")
+    _, current_members, current_bad = read_package(docx)
+    if current_bad is not None:
+        raise RuntimeError(f"Output DOCX has corrupt zip member: {current_bad}")
+    source_media = {name for name in base_members if name.startswith("word/media/")}
+    current_media = {name for name in current_members if name.startswith("word/media/")}
+    if source_media != current_media:
+        raise RuntimeError("Media members were added or removed; byte restoration cannot repair their relationships")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     restored: list[str] = []
     with zipfile.ZipFile(docx, "r") as src_zip, zipfile.ZipFile(
@@ -296,6 +446,70 @@ def parse_expected_ids(value: str | None) -> list[int] | None:
     return ids
 
 
+def verify_reference_identity(fields: dict[str, object], database: Path | None) -> dict[str, object]:
+    if database is None:
+        return {"status": "UNVERIFIED", "reason": "No frozen target database supplied"}
+    result: dict[str, object] = {"status": "FAIL", "database": str(database), "matches": [], "errors": []}
+    try:
+        database = database.resolve(strict=True)
+        if not database.is_file():
+            raise ValueError("Expected a frozen database file")
+        if database.parent.name.casefold() == "sdb":
+            raise ValueError("Use a frozen copy outside the live .Data/sdb directory")
+        for suffix in ("-wal", "-journal"):
+            sidecar = database.with_name(database.name + suffix)
+            if sidecar.exists() and sidecar.stat().st_size:
+                raise ValueError("Frozen snapshot has pending SQLite sidecar data")
+        initial_hash = sha256_file(database)
+        result["sha256"] = initial_hash
+        sibling = Path(__file__).resolve().parents[2] / "cite-from-pdfs" / "scripts"
+        sys.path.insert(0, str(sibling))
+        try:
+            from _common import read_endnote_active_records, read_library_id, parse_endnote_authors
+            from reference_identity import Identity, compare
+        finally:
+            sys.path.pop(0)
+        with closing(sqlite3.connect(database.as_uri() + "?mode=ro&immutable=1", uri=True)) as connection:
+            columns = {row[1] for row in connection.execute('PRAGMA table_info("refs")')}
+            if not {"id", "title", "year", "author", "trash_state"} <= columns:
+                raise ValueError("Snapshot lacks required reference identity or Trash columns")
+            if connection.execute("SELECT id FROM refs GROUP BY id HAVING COUNT(*) > 1 LIMIT 1").fetchone():
+                raise ValueError("Snapshot contains duplicate record IDs")
+        library_id = read_library_id(database)
+        records = read_endnote_active_records(database)
+        result["library_id"] = library_id
+        main = [field for field in fields.get("all_fields", [])
+                if field["code"].startswith("ADDIN EN.CITE")
+                and not field["code"].startswith("ADDIN EN.CITE.DATA")]
+        if not main:
+            result["errors"].append("No main citation fields available for identity checking")
+        for index, field in enumerate(main, 1):
+            if field["metadata_errors"] or not field["embedded_records"]:
+                result["errors"].append(f"Field {index}: invalid or incomplete embedded metadata")
+                continue
+            for embedded in field["embedded_records"]:
+                rid = embedded["original_id"]
+                if embedded["library_ids"] != [library_id] or rid not in records:
+                    result["errors"].append(f"Field {index}, record {rid}: not an active record bound to the target library")
+                    continue
+                row = dict(embedded)
+                authors = parse_endnote_authors("\n".join(row["raw_authors"]))
+                if authors:
+                    row["first_author_family"] = authors[0]["family"]
+                outcome = compare(Identity.from_record(row), Identity.from_record(records[rid]))
+                if outcome not in {"doi", "pmid", "title_author_year", "title_variant"}:
+                    result["errors"].append(f"Field {index}, record {rid}: bibliographic identity {outcome}")
+                else:
+                    result["matches"].append({"field_index": index, "record_id": rid, "matched_by": outcome})
+        if sha256_file(database) != initial_hash:
+            result["errors"].append("Snapshot changed during identity checking")
+        result["checked_citations"] = len(result["matches"])
+        result["status"] = "FAIL" if result["errors"] else "PASS"
+    except (OSError, ValueError, RuntimeError, sqlite3.Error, ImportError) as exc:
+        result["errors"].append(f"{type(exc).__name__}: {exc}")
+    return result
+
+
 def audit(
     docx: Path,
     *,
@@ -306,9 +520,14 @@ def audit(
     expect_record_ids: list[int] | None = None,
     expect_style: str | None = None,
     require_superscript: bool = False,
+    database: Path | None = None,
+    allowed_changed_members: list[str] | None = None,
 ) -> dict[str, object]:
+    if allowed_changed_members is not None and base is None:
+        raise ValueError("An allowed-member policy requires a frozen base DOCX")
     names, members, bad_member = read_package(docx)
-    required = {"word/document.xml", "word/settings.xml"}
+    required = {"[Content_Types].xml", "_rels/.rels", "word/document.xml",
+                "word/settings.xml", "word/_rels/document.xml.rels"}
     missing_required = sorted(required - set(members))
     xml_errors: dict[str, str] = {}
     for name, data in members.items():
@@ -318,9 +537,10 @@ def audit(
             except Exception as exc:
                 xml_errors[name] = f"{type(exc).__name__}: {exc}"
     missing_relationships = validate_relationships(members) if not xml_errors else []
+    opc_errors = validate_opc(members)
     fields = (
         parse_fields(members["word/document.xml"])
-        if "word/document.xml" in members
+        if "word/document.xml" in members and "word/document.xml" not in xml_errors
         else {}
     )
     notes_temp_count = count_notes_temporary_citations(members) if not xml_errors else 0
@@ -328,7 +548,7 @@ def audit(
         fields["notes_temporary_citations_remaining"] = notes_temp_count
     settings = (
         parse_settings(members["word/settings.xml"])
-        if "word/settings.xml" in members
+        if "word/settings.xml" in members and "word/settings.xml" not in xml_errors
         else {}
     )
 
@@ -336,9 +556,11 @@ def audit(
     settings_ids = settings.get("record_ids_from_settings", [])
     checks: dict[str, bool] = {
         "zip_crc": bad_member is None,
+        "unique_package_members": len(names) == len(set(names)),
         "required_members": not missing_required,
         "xml_parse": not xml_errors,
         "relationships": not missing_relationships,
+        "opc_structure": not opc_errors,
         "balanced_fields": bool(fields.get("balanced_field_stack")),
         "has_main_citations": int(fields.get("main_citation_fields", 0)) > 0,
         "one_reference_list": fields.get("reference_list_fields") == 1,
@@ -366,16 +588,32 @@ def audit(
             fields.get("all_main_citations_superscript")
         )
 
+    structure_pass = bool(checks) and all(checks.values())
+    identity = verify_reference_identity(fields, database)
+    if database is not None:
+        checks["reference_identity"] = identity["status"] == "PASS"
+    verification = {
+        "package_structure": {"status": "PASS" if structure_pass else "FAIL", "scope": "main_document_fields_and_package_integrity"},
+        "reference_identity": identity,
+        "media_preservation": {"status": "UNVERIFIED", "reason": "No frozen base DOCX supplied"},
+        "package_changes": {"status": "UNVERIFIED", "reason": "No explicit allowed-member policy supplied"},
+        "native_format": {"status": "UNVERIFIED", "reason": "Static package audit does not run Word or EndNote"},
+        "native_reopen": {"status": "UNVERIFIED"},
+        "native_roundtrip": {"status": "UNVERIFIED"},
+        "visual_qa": {"status": "UNVERIFIED"},
+        "notes_citation_metadata": {"status": "UNVERIFIED", "reason": "Notes are scanned for temporary citations only"},
+    }
+
     package_diff: dict[str, object] | None = None
     if base is not None:
         base_names, base_members, base_bad_member = read_package(base)
         shared = sorted(set(members) & set(base_members))
         changed = [name for name in shared if members[name] != base_members[name]]
-        media_names = sorted(name for name in members if name.startswith("word/media/"))
+        media_names = sorted(name for name in set(members) | set(base_members) if name.startswith("word/media/"))
         media_mismatch = [
             name
             for name in media_names
-            if name not in base_members or members[name] != base_members[name]
+            if name not in base_members or name not in members or members[name] != base_members[name]
         ]
         package_diff = {
             "base": str(base),
@@ -385,14 +623,33 @@ def audit(
             "added_members": sorted(set(members) - set(base_members)),
             "removed_members": sorted(set(base_members) - set(members)),
             "changed_members": changed,
-            "media_count": len(media_names),
+            "media_count": sum(name.startswith("word/media/") for name in members),
+            "base_media_count": sum(name.startswith("word/media/") for name in base_members),
             "media_mismatch": media_mismatch,
         }
+        checks["base_zip_crc"] = base_bad_member is None
+        checks["base_unique_package_members"] = len(base_names) == len(set(base_names))
+        checks["media_preserved"] = not media_mismatch
+        verification["media_preservation"] = {"status": "PASS" if not media_mismatch else "FAIL", "mismatched_members": media_mismatch}
+        if allowed_changed_members is not None:
+            allowed = set(allowed_changed_members)
+            if any(not name or name.startswith("/") or "\\" in name or ".." in name.split("/") for name in allowed):
+                raise ValueError("Allowed members must be exact safe package-relative names")
+            differences = set(changed) | set(package_diff["added_members"]) | set(package_diff["removed_members"])
+            unexpected = sorted(differences - allowed)
+            checks["changes_within_allowed_members"] = not unexpected
+            verification["package_changes"] = {
+                "status": "PASS" if not unexpected else "FAIL",
+                "allowed_members": sorted(allowed), "unexpected_members": unexpected,
+                "scope": "member_level_only; does not prove non-target text inside allowed members unchanged",
+            }
 
     public_fields = dict(fields)
     public_fields.pop("all_fields", None)
     return {
         "status": "PASS" if checks and all(checks.values()) else "FAIL",
+        "status_scope": "requested_static_checks_only",
+        "verification": verification,
         "docx": str(docx),
         "sha256": sha256_file(docx),
         "package_member_count": len(names),
@@ -400,6 +657,7 @@ def audit(
         "missing_required_members": missing_required,
         "xml_errors": xml_errors,
         "missing_relationship_targets": missing_relationships,
+        "opc_errors": opc_errors,
         "fields": public_fields,
         "settings": settings,
         "checks": checks,
@@ -413,6 +671,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--docx", required=True, type=Path)
     parser.add_argument("--base", type=Path)
+    parser.add_argument("--database", type=Path, help="Frozen target sdb.eni snapshot outside the live library")
+    parser.add_argument("--allow-changed-member", action="append", default=None,
+                        help="Exact package member allowed to differ from --base; repeat as needed. Media must still match.")
     parser.add_argument("--expect-main", type=int)
     parser.add_argument("--expect-data", type=int)
     parser.add_argument("--expect-references", type=int)
@@ -445,6 +706,8 @@ def main() -> int:
         expect_record_ids=expected_ids,
         expect_style=args.expect_style,
         require_superscript=args.require_superscript,
+        database=args.database,
+        allowed_changed_members=args.allow_changed_member,
     )
     if args.restore_media_out is not None:
         mismatched = list((result.get("package_diff") or {}).get("media_mismatch") or [])
@@ -462,6 +725,8 @@ def main() -> int:
                 expect_record_ids=expected_ids,
                 expect_style=args.expect_style,
                 require_superscript=args.require_superscript,
+                database=args.database,
+                allowed_changed_members=args.allow_changed_member,
             )
         else:
             result["restored_media_files"] = []

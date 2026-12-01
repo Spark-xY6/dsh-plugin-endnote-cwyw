@@ -21,7 +21,8 @@ Before live Word/EndNote automation or failure recovery, read [references/window
 
 ## Choose the route
 
-- **Audit an existing DOCX:** run `scripts/audit_cwyw_docx.py` only.
+- **Audit an existing DOCX:** run `scripts/audit_cwyw_docx.py`. Supply a frozen `--database` to verify target-library identity and `--base` to check media preservation. Without these inputs the corresponding results are `UNVERIFIED`, not implied by structural PASS.
+- **Check a Word/library handoff or permanent-master project:** use `scripts/audit_handoff.py` and [handoff and master-library workflow](references/handoff-and-master-library.md). This is read-only; it does not publish over a master or deduplicate its records.
 - **Convert static citations:** map every reference to a verified EndNote record, replace each static citation with an unformatted EndNote citation, remove the obsolete static bibliography only when performing a complete conversion, then format the isolated candidate.
 - **Add citations to a genuine CWYW DOCX:** use [cite-from-pdfs](../cite-from-pdfs/SKILL.md) for PDF-backed additions and an updated library copy. Preserve existing fields when their embedded identities and record numbers resolve to that library. For a foreign library or duplicate record numbers for one work, `scripts/rebind_cwyw.py` checks embedded records and prepares verified temporary citations for native reformatting. Disclose any unsupported layouts or display overrides.
 - **Refresh changed EndNote metadata:** correct the records in EndNote, use the official update command, and verify that the refreshed Traveling Library contains the new values. If EndNote retains stale embedded metadata, rebuild the affected citations through the temporary-citation route.
@@ -34,7 +35,7 @@ Before live Word/EndNote automation or failure recovery, read [references/window
 Record the source, backup, EndNote `.enl`, and copied `sdb.eni` paths, sizes, modification times, and SHA-256 hashes. Verify bibliographic identity and target library ID before accepting a record number. Inspect the current document before deciding whether it is static, mixed, or genuine CWYW:
 
 ```powershell
-python -X utf8 <skill-dir>\scripts\audit_cwyw_docx.py `
+conda run -n base python -X utf8 <skill-dir>\scripts\audit_cwyw_docx.py `
   --docx <source.docx> --report <audit-before.json>
 ```
 
@@ -45,7 +46,7 @@ If the document already has genuine fields, never flatten them to text.
 Close EndNote cleanly before copying the database. Copy `<library>.Data\sdb\sdb.eni` into the work directory, hash it, and query only that snapshot:
 
 ```powershell
-python -X utf8 <skill-dir>\scripts\inspect_endnote_snapshot.py `
+conda run -n base python -X utf8 <skill-dir>\scripts\inspect_endnote_snapshot.py `
   --database <copied-sdb.eni> --group "Example group" `
   --record-ids 1,2 --report <endnote-snapshot.json>
 ```
@@ -61,14 +62,15 @@ Insert plain temporary citations in this exact family of forms:
 {Author, 2024 #123; Other, 2021 #456}
 ```
 
-The record number is the decisive identifier. Keep the author and year aligned with the mapped record so a human can audit the placeholder. Count citation groups and unique record IDs before invoking Word.
+Within the verified target library, the record number selects the mapped record. It is not a cross-library identity. Keep the author and year aligned with the verified record so a human can audit the placeholder. Count citation groups and unique record IDs before invoking Word.
 
 ### 4. Format through the installed CWYW add-in
 
-Open the exact EndNote library explicitly, confirm it is not an empty `New Library`, and run the formatter on the isolated candidate:
+Save and close EndNote normally, then pass the exact candidate library. The formatter opens and verifies that target before interacting with Word:
 
 ```powershell
-python -X utf8 <skill-dir>\scripts\format_cwyw.py `
+conda run -n base python -X utf8 <skill-dir>\scripts\format_cwyw.py `
+  --enl <candidate-library.enl> `
   --input <pre-cwyw.docx> --output <cwyw-candidate.docx> `
   --style "Nature" --expect-main <citation-group-count> `
   --expect-references <unique-reference-count> `
@@ -76,15 +78,16 @@ python -X utf8 <skill-dir>\scripts\format_cwyw.py `
   --report <format-report.json>
 ```
 
-Run `--preflight-only` first when process state or placeholders are uncertain. The formatter refuses to overwrite outputs. It uses Word's `ENFormatBibliography`, optionally selects a style through EndNote's own Configure Bibliography dialog, waits for stable fields, and attempts exact-document recovery if an RPC error occurs after formatting.
+Use `--preflight-only` to check paths, placeholders and expected counts before live formatting. It does not establish desktop readiness or verify a running Office session. Inspect processes and windows separately when their state is uncertain. The formatter refuses to overwrite outputs. It uses Word's `ENFormatBibliography`, optionally selects a style through EndNote's own Configure Bibliography dialog, waits for stable fields, and attempts exact-document recovery if an RPC error occurs after formatting.
 
 ### 5. Prove the result independently
 
 Audit the saved package without relying on the automation report:
 
 ```powershell
-python -X utf8 <skill-dir>\scripts\audit_cwyw_docx.py `
+conda run -n base python -X utf8 <skill-dir>\scripts\audit_cwyw_docx.py `
   --docx <cwyw-candidate.docx> --base <frozen-source.docx> `
+  --database <frozen-candidate-sdb.eni> `
   --expect-main <citation-group-count> --expect-references <unique-reference-count> `
   --expect-record-ids 123,456 --expect-style "Nature" `
   --require-superscript --report <audit-after.json>
@@ -92,32 +95,40 @@ python -X utf8 <skill-dir>\scripts\audit_cwyw_docx.py `
 
 Treat `EN.CITE.DATA` as an implementation detail: grouped citations use it, single-record citations may not. Do not require its count to equal the main citation count.
 
+The snapshot must be outside the live `.Data/sdb` directory. Freeze it after EndNote closes, record its hash, and keep it unchanged during checking. The auditor parses embedded metadata, verifies active target records and library IDs, and compares bibliographic identity. A record number alone is insufficient.
+
+With `--base`, any added, missing or changed media fail media preservation. To enforce the non-media package boundary, repeat `--allow-changed-member <exact-member>` for each member allowed by the edit manifest. If no list is supplied, package-change scope remains `UNVERIFIED`. Allowing `word/document.xml` does not prove that its non-target text or formatting is unchanged; check those separately for a constrained edit.
+
 ### 6. Release through explicit gates
 
 Require all of the following before replacing any named target:
 
 - ZIP CRC and XML parsing pass; internal relationships resolve.
 - Expected main `EN.CITE` count, exactly one `EN.REFLIST`, and zero temporary citations remain.
-- Every main citation contains full EndNote metadata in its field code or `w:fldData`.
-- Field-derived record IDs and `EN.Libraries` record IDs match the expected set.
+- Every main citation contains parseable bibliographic metadata in its field code or `w:fldData`; empty record tags do not pass.
+- Field-derived record IDs and `EN.Libraries` record IDs match the expected set, and the frozen target-library identity check passes.
 - The requested output style is present in `EN.Layout`; superscript checks pass when required.
 - Source and protected backup hashes remain frozen.
 - Package/media differences are within the declared edit boundary. If Word rewrites media, rebuild from the frozen base using only the explicitly required OOXML members and re-audit.
 - The final candidate hash equals the delivered target hash.
 
+Read the report's `verification` entries, not only its legacy top-level `status`. Static `status_scope` is `requested_static_checks_only`. Structure, reference identity, media preservation, package-change scope, native formatting, reopening, deletion/refresh/reinsertion and visual QA are separate evidence. Unexecuted native stages stay `UNVERIFIED`; a recovered or reopened DOCX does not prove another refresh will succeed. Bind acceptance receipts to the exact tested code/package hash, input hashes, date and Word/EndNote versions. Keep historical test results under their original version.
+
 ## Failure policy
 
-- If Word waits for a library, stop the attempt, close only processes created by this attempt, and reopen the exact `.enl` explicitly.
+- If Word waits for a library or another window appears, stop the attempt and inspect its result. Resolve the interfering window and retry on a fresh candidate. Close only verified attempt-owned documents normally; do not force-terminate pre-existing Office processes.
 - If Configure Bibliography returns before the bibliography changes, run the official update again and wait for stable counts/style instead of saving immediately.
 - If COM returns an RPC/re-entrancy error, first inspect or recover the exact running document. A failed call can still leave a fully formatted in-memory document.
+- Preserve the failed attempt's receipt when recovery succeeds. For crash/AutoRecover recovery, prove the recovered file belongs to the exact attempt before native save-as, then audit and reopen it. Report another refresh as unverified unless actually performed; do not automatically repair global Office/VBA components.
 - If hidden Word instances block initialization, report their exact process state and request approval before terminating only the verified automation instances.
 - If a custom style is absent from the CWYW selector, use an available official style for field creation, then fix style registration. Do not confuse successful field creation with successful style selection.
 
 ## Additive cross-machine options
 
-- **Automatic library launch (`--enl`):** pass a closed exact library. `format_cwyw.py` refuses to reuse an already-running EndNote with unverified library identity, opens the explicit path, checks the library title for the launched PID, and closes only that instance. It verifies/connects `EndNote.WordAddin.Connect` and retries transient `RPC_E_CALL_REJECTED` errors.
-- Install the Python packages listed in the repository's `requirements.txt` into the interpreter used by the Windows desktop session. Keep both skill folders together so sibling imports resolve.
+- **Explicit library launch (`--enl`):** required for native formatting; pass a closed exact candidate library. `format_cwyw.py` refuses to reuse an already-running EndNote with unverified library identity, opens the explicit path, checks the library title for the launched PID, and closes only that instance. It verifies/connects `EndNote.WordAddin.Connect` and retries transient `RPC_E_CALL_REJECTED` errors.
+- Windows examples use conda `base`. Use an already configured, verified Windows interpreter; do not install globally or change environment settings as part of a citation task. If `conda run` itself cannot start, verify the base interpreter's executable and prefix before invoking that interpreter directly. Keep both skill folders together so sibling imports resolve. The repository's `requirements.txt` describes dependencies when installation is separately needed and authorized.
 - **Active-record filtering (`trash_state`):** `scripts/inspect_endnote_snapshot.py` excludes trashed EndNote records (`trash_state != 0`) by default and exposes normalized `doi`, `abstract`, and `url` fields when present. Pass `--include-trashed` to include Trash records or `--all-records` to dump all active records.
-- **Track-Changes & media safety:** `scripts/audit_cwyw_docx.py` excludes Word Track Changes deleted text (`w:delText`) from visible temporary-citation checks, checks `word/footnotes.xml` and `word/endnotes.xml`, ignores optional bibliography heading paragraphs (`References`, `Bibliography`, `参考文献`), and supports `--restore-media-out <repaired.docx>` (paired with `--base`) to restore any `word/media/*` assets rewritten by Word.
+- **Track Changes and notes:** `scripts/audit_cwyw_docx.py` excludes deleted text (`w:delText`) from visible temporary-citation checks and ignores optional bibliography headings. Footnotes/endnotes are scanned for temporary citations; their complete CWYW field topology and identity remain outside this check.
+- **Media restoration:** `--restore-media-out <repaired.docx>` with `--base` can restore rewritten media where the supported member layout matches. Keep the raw native output and before/after audits. Missing or added media require investigation, and byte restoration alone does not establish visual correctness.
 
 

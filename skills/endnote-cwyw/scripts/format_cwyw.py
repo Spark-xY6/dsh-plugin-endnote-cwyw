@@ -28,6 +28,7 @@ from audit_cwyw_docx import (
     TEMPORARY_CITATION_RE,
     audit,
     parse_expected_ids,
+    restore_media_from_base,
 )
 
 
@@ -890,9 +891,10 @@ def main() -> int:
             shared["isolation_error"] = isolation.error
 
     after: dict[str, object] | None = None
+    media_restore: dict[str, object] = {"status": "NOT_NEEDED"}
     if candidate_output.exists() and not thread.is_alive():
-        after = audit(
-            candidate_output,
+        audit_options = dict(
+            base=source,
             expect_main=int(expected["main"]),
             expect_references=(
                 int(expected["references"])
@@ -903,6 +905,33 @@ def main() -> int:
             expect_style=str(expected["style"]) if expected["style"] else None,
             require_superscript=bool(expected["superscript"]),
         )
+        after = audit(candidate_output, **audit_options)
+        diff = after.get("package_diff") or {}
+        if diff.get("media_mismatch"):
+            media_restore = {"status": "FAIL", "before_audit": after}
+            added_or_removed = list(diff.get("added_members") or []) + list(diff.get("removed_members") or [])
+            if any(name.startswith("word/media/") for name in added_or_removed):
+                media_restore["error"] = "Word added or removed media; automatic byte restoration refused"
+            elif after.get("verification", {}).get("package_structure", {}).get("status") == "PASS":
+                restored_candidate = candidate_output.with_name("media-restored.docx")
+                raw_candidate = candidate_output.with_name("native-before-media-restore.docx")
+                try:
+                    if raw_candidate.exists():
+                        raise FileExistsError(raw_candidate)
+                    restored = restore_media_from_base(candidate_output, source, restored_candidate)
+                    restored_audit = audit(restored_candidate, **audit_options)
+                    media_restore.update({
+                        "restored_members": restored, "restored_audit": restored_audit,
+                        "raw_native_output": str(raw_candidate), "raw_native_sha256": sha256_file(candidate_output),
+                        "visual_qa": "UNVERIFIED",
+                    })
+                    if restored_audit["status"] == "PASS":
+                        candidate_output.rename(raw_candidate)
+                        restored_candidate.rename(candidate_output)
+                        after = restored_audit
+                        media_restore["status"] = "PASS"
+                except Exception as exc:
+                    media_restore["error"] = f"{type(exc).__name__}: {exc}"
 
     success = bool(
         candidate_output.exists()
@@ -929,6 +958,14 @@ def main() -> int:
         "worker": shared,
         "thread_alive": thread.is_alive(),
         "recovery": recovery,
+        "media_restore": media_restore,
+        "verification": {
+            "native_format": {"status": "PASS" if success and shared.get("saved") and not shared.get("error") else "FAIL"},
+            "native_recovery": {"status": "PASS" if success and shared.get("recovered") else "NOT_PERFORMED"},
+            "native_reopen": {"status": "UNVERIFIED"},
+            "native_roundtrip": {"status": "UNVERIFIED"},
+            "visual_qa": {"status": "UNVERIFIED"},
+        },
         "output_audit": after,
         "output_sha256": sha256_file(output) if output.exists() else None,
     }
