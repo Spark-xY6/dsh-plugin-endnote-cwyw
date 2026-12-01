@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "release": "0.4.0",
+  "recorded_at": "2026-12-02",
+  "scope": "Production script and runtime entry files tested in isolated Windows fixtures; docs and package metadata excluded to avoid self-referential hashes.",
+  "files": [
+    {
+      "path": "cordis.patch.yml",
+      "sha256": "ddd04bd964cfc2c4884231f49fb8f0746ecec6ed33c11c4e39b84fedf434a383"
+    },
+    {
+      "path": "index.js",
+      "sha256": "21601f07f4ae2faf66791e32fda4dd022c1295fec82fc9daed65c7b582935d12"
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "15f4a5f74a3ab633bef071106f3d83614abf002c9929d253e7513318f34b3c94"
+    },
+    {
+      "path": "skills/cite-from-pdfs/scripts/_common.py",
+      "sha256": "6e2fba50edf7f9f621d9a3113cbd3864fce9298a4811d08bd15349ee6d101d03"
+    },
+    {
+      "path": "skills/cite-from-pdfs/scripts/apply_citations.py",
+      "sha256": "5261e0a1f34603d7e98f54e44d69a5b054594df643601e192fd196f805769fe3"
+    },
+    {
+      "path": "skills/cite-from-pdfs/scripts/doctor.py",
+      "sha256": "9f270c980f668e7b0e25f708b0abe06a6ac81cc7cb32f5d193eedcb2af4e4ee6"
+    },
+    {
+      "path": "skills/cite-from-pdfs/scripts/index_pdf_folder.py",
+      "sha256": "8a03d9483a109c4f6e9f97c1196b5fbad4725a813691af072f88b4687b020518"
+    },
+    {
+      "path": "skills/cite-from-pdfs/scripts/inject_placeholders.py",
+      "sha256": "500823f984d2ead1eba553d2e8a452c5ec16c9f50ad2c2eefc2c71e4fcacaf79"
+    },
+    {
+      "path": "skills/cite-from-pdfs/scripts/placement_evidence.py",
+      "sha256": "d26029e5e4424041b653fb5e209c79795713a4f79fd97b94b2d28ab3365b2d91"
+    },
+    {
+      "path": "skills/cite-from-pdfs/scripts/preview_import.py",
+      "sha256": "1acc6d3cc16680b69a15c7e33e1d278c9e24f154f43a1dbb011a960b505bf57d"
+    },
+    {
+      "path": "skills/cite-from-pdfs/scripts/reference_identity.py",
+      "sha256": "c5ec6fbbe65e712ae98ac0ae3af952bdc909b121181f956b423f04b3f2889c07"
+    },
+    {
+      "path": "skills/cite-from-pdfs/scripts/sync_to_endnote.py",
+      "sha256": "e143a8530f3746eb59637f8eb1ba96b0416463a96e32f2a4210705ee46b83317"
+    },
+    {
+      "path": "skills/endnote-cwyw/scripts/audit_cwyw_docx.py",
+      "sha256": "a6129217d1879a8cd07961a08c8063143fe6cc1d05cb9f5c86a7ab04de932d25"
+    },
+    {
+      "path": "skills/endnote-cwyw/scripts/audit_handoff.py",
+      "sha256": "643b896d0b5c492ec24c901b8045c50d8ef2793a6817b924f1caeb3eb9b869ce"
+    },
+    {
+      "path": "skills/endnote-cwyw/scripts/endnote_window.py",
+      "sha256": "dc91fc674c820ae9d708fc3dbcc7f1c5f6824fe3dfb0f6262f2e285e5916c98a"
+    },
+    {
+      "path": "skills/endnote-cwyw/scripts/format_cwyw.py",
+      "sha256": "d26ef8f7857fafa6e572437f89f0fa948aff2c0ca6c75edabd73d80dd316d0f6"
+    },
+    {
+      "path": "skills/endnote-cwyw/scripts/inspect_endnote_snapshot.py",
+      "sha256": "40b9ad6209a4b1f0da5989d13557a4cc5ac01f25972d9f692444d16f05ac6dde"
+    },
+    {
+      "path": "skills/endnote-cwyw/scripts/rebind_cwyw.py",
+      "sha256": "fc8aaabdac3e285211ddafd05507c871b62000cc87208b499553ced309c4030e"
+    }
+  ]
+}

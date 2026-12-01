@@ -8,6 +8,7 @@
 4. Word and EndNote process handling
 5. Output-style handling
 6. Recovery and fallback boundaries
+7. Audit scope and versioned acceptance
 
 ## 1. Proven insertion mechanism
 
@@ -19,7 +20,7 @@ The reliable route is Word automation plus the macro installed by EndNote's CWYW
    {Example, 2024 #1; Sample, 2025 #2}
    ```
 
-2. Open the exact EndNote library before formatting.
+2. Save and close EndNote normally, then pass the exact candidate library using `--enl`; the formatter opens and verifies it before formatting.
 3. Open the candidate in a dedicated Word instance.
 4. Invoke:
 
@@ -30,7 +31,7 @@ The reliable route is Word automation plus the macro installed by EndNote's CWYW
 5. Pump COM messages and wait until temporary citations disappear and the expected EndNote fields and bibliography stabilize.
 6. Save to a new DOCX path.
 
-An isolated two-record test of this route produced three Word fields: one main `EN.CITE`, one nested `EN.CITE.DATA`, and one `EN.REFLIST`. The main result displayed `1,2`, while the bibliography contained both mapped records. This proves that the official formatter—not handcrafted OOXML—created the Traveling Library data.
+A historical isolated two-record test of this route produced three Word fields: one main `EN.CITE`, one nested `EN.CITE.DATA`, and one `EN.REFLIST`. This is a field-topology example, not acceptance for the current script version. Keep the actual test receipt and code/package hash with each native run. The repository's versioned evaluation distinguishes historical results from current tests.
 
 The lower-level `EndNote.WordAddin.Connect.OnButtonPressed` callback can be invoked with a fabricated Office `IRibbonControl`, but this was less stable and more prone to hidden-window and add-in-template conflicts. Prefer `Application.Run("ENFormatBibliography")`.
 
@@ -85,9 +86,9 @@ Known blocking states:
 Safe handling:
 
 - Enumerate processes and windows before live formatting.
-- Open the exact `.enl` explicitly and verify its title/state.
+- Pass the exact candidate `.enl` and verify its window, PID and database ownership.
 - Use a dedicated candidate and a dedicated Word instance.
-- Close only the document and processes created by the current attempt.
+- Close only verified attempt-owned documents and processes normally. Unknown ownership or an unrelated window stops the operation.
 - Never bulk-kill invisible Word processes without explicit approval.
 - Keep the Word window visible during fragile automation so prompts are discoverable.
 
@@ -119,10 +120,32 @@ An RPC or COM re-entrancy exception may occur after EndNote has already formatte
 
 Package-level OOXML edits are a last-mile fallback only. They can preserve genuine fields while correcting displayed bibliography text or an `EN.Layout` style name, but they do not update the EndNote database or rebuild Traveling Library metadata. Never describe package-only field fabrication as “direct EndNote insertion.”
 
-## 7. Additive robustness notes (trash filtering, Track Changes, media restore)
+If Word crashes after generating fields, keep the failed attempt's receipt. An AutoRecover file is usable only after its path, content and provenance tie it to the same attempt. Open it through native Word, save to a new candidate, and repeat the independent package/identity checks and reopen test. Recovery PASS does not replace format FAIL or prove another refresh is stable. Do not automatically modify system Office/VBA components while recovering a document.
+
+For native list-control timeouts, the process's `Responding` state alone is insufficient. After a remote-buffer query times out, stop querying that process, retain/quarantine the buffer state, and do not repeat a mutation whose completion is unknown. A bounded read-only diagnosis and normal close/reopen of the exact candidate may recover the session. Recheck record identities before continuing.
+
+Native open/close can change derived caches or internal state. Classify observed differences against frozen source/candidate hashes and retain the initial failure. An exception for one explained cache change is not permission to ignore arbitrary database, group, attachment or bibliographic changes.
+
+## 7. Audit scope and versioned acceptance
+
+`audit_cwyw_docx.py` reports `status_scope=requested_static_checks_only`. Read each `verification` entry:
+
+| Entry | Required evidence |
+| --- | --- |
+| `package_structure` | Parsed ZIP/XML, resolved relationships, balanced body fields, nonempty parsed bibliographic records and requested counts/style |
+| `reference_identity` | `--database` pointing to a frozen snapshot outside live `.Data/sdb`; matching library ID, active record and bibliographic identity |
+| `media_preservation` | `--base`; symmetric media member and byte comparison |
+| `package_changes` | `--base` plus repeated `--allow-changed-member` entries from the declared edit boundary |
+| `native_format`, `native_reopen`, `native_roundtrip`, `visual_qa` | Actual native operations or inspection; the static auditor leaves them unverified |
+
+An allowed package member can still contain unintended changes. For example, allowing `word/document.xml` does not prove non-target paragraphs or equations are preserved; compare those separately when the task requires them. Notes are currently checked only for remaining temporary citations; complete footnote/endnote field identity is unverified.
+
+For release evidence, record the exact tested commit or code/package hashes, input hashes, environment versions, commands, date and stage results. A historical screenshot or earlier passing test remains useful history and does not establish acceptance for a new release. For end-to-end editability, test native format, save/close, reopen, delete/update, reinsert/update on isolated copies. State every stage not executed.
+
+### Existing robustness features
 
 - **`inspect_endnote_snapshot.py`:** filters `COALESCE(trash_state, 0) = 0` by default (`--include-trashed` overrides) and selects optional `electronic_resource_number` (normalized as `doi`), `abstract`, and `url` columns when present.
-- **`format_cwyw.py`:** accepts `--enl <target.enl>` to launch and cleanly close an attempt-owned EndNote window, skips opening `ENFormatBibliographyDlg` if `EN.Layout` already holds the requested style, falls back to child `ComboBox` discovery if control ID `5049` differs across EndNote versions, and records unexpected `#32770` modal dialogs that stay visible for over 3 seconds.
-- **`audit_cwyw_docx.py`:** ignores `w:delText` deletions when scanning temporary citations, inspects footnotes/endnotes, excludes bibliography heading paragraphs from entry counts, and supports `--restore-media-out <repaired.docx>` with `--base` to restore original `word/media/*` bytes if Word SaveAs2 alters embedded images.
+- **`format_cwyw.py`:** requires `--enl <target.enl>` for native operation, skips opening `ENFormatBibliographyDlg` if `EN.Layout` already holds the requested style, falls back to child `ComboBox` discovery if control ID `5049` differs across EndNote versions, and records unexpected `#32770` modal dialogs that stay visible for over 3 seconds. `--preflight-only` validates static inputs, not desktop health.
+- **`audit_cwyw_docx.py`:** ignores `w:delText` deletions when scanning temporary citations, scans notes for temporary citations, and excludes bibliography heading paragraphs from entry counts. Its `--restore-media-out` route and the formatter's bounded media restoration retain raw evidence and re-audit the restored candidate. Missing/new media are investigated rather than silently grafted into a different layout. Visual checks remain separate.
 
 
