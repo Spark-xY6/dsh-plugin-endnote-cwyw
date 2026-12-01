@@ -10,11 +10,11 @@ Small, reproducible cases help most. Good first contributions include a citation
 ```powershell
 npm ci --ignore-scripts
 npm test
-python -m pip install -r requirements.txt
-python -B -m unittest discover -s tests -p "test_*.py" -v
+conda run -n base python -m pip install -r requirements.txt
+conda run -n base python -B -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-Work with a Python environment you control. Never attach libraries, manuscripts, full-text collections, screenshots with account details, or unredacted catalog/preview/audit JSON to public issues. An EndNote Traveling Library lives inside a DOCX and can disclose records even when visible text looks anonymous. An aggregate count or a short invented example usually reproduces the problem.
+These Windows examples use conda `base`; use a deliberately configured interpreter for other environments. Skip dependency installation when the required packages are already present, and follow the machine's installation authorization policy. Do not change global runtimes as part of a test. Never attach libraries, manuscripts, full-text collections, screenshots with account details, or unredacted catalog/preview/audit JSON to public issues. An EndNote Traveling Library lives inside a DOCX and can disclose records even when visible text looks anonymous. An aggregate count or a short invented example usually reproduces the problem.
 
 To contribute a comparison, give the same unmarked manuscript, old library and PDFs to independent sessions with and without the skills. Freeze the scoring key first. Report exact evidence pages, original and final library counts, target-record identity at each position, and the result after reopening, removing and reinserting a citation. For an existing utility, include a second run with the markers or mappings requested in its documentation. Publish aggregate outcomes and fixture construction instructions. [Frozen protocol](benchmarks/protocol.json) · [Comparative results](docs/comparison.md)
 

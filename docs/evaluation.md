@@ -1,28 +1,59 @@
-# Native citation evaluation / 桌面端验收
+# 验收记录：按版本与检查范围阅读
 
-On Windows with Microsoft Word (`16.0.17932.21140`) and EndNote 21 (`21.0.0 build 17096`), two copies of the same public PDF (`01-rules.pdf` and `02-renamed-copy.pdf`) produced **one deduplicated record** in a copy of Clarivate's 190-record Sample Library (taking active records from `190` to `191`). Word's official Cite While You Write (CWYW) add-in placed the formatted live citation with exact punctuation rules (zero space immediately after `.` under English `Nature` styles, or before `。` for Chinese text) and preserved the pre-existing citation. On reopening the delivered Word + library copy pair, removing the new citation with **Edit & Manage Citation(s)** shrank the bibliography `2 → 1`, and reinserting it restored `1 → 2`, with zero temporary citations remaining. [Machine-readable results](evaluation.json) · [中文说明](evaluation.html)
+**历史桌面测试证明对应历史版本完成过原生操作；当前版本必须有自己的测试回执。** 文件结构、论文身份、附件、Word 格式化、关闭重开和删引重插各自记录，不能相互代替。[机器可读记录](evaluation.json) · [中文 HTML](evaluation.html)
 
-| Saved Word document | Citation positions | Bibliography entries | Records embedded in the citations |
+## 当前版本
+
+0.4.0 于 2026-12-02 完成了下列隔离测试。环境为 Windows、conda base Python 3.13.9、Word 16.0.17932.21140 和 EndNote 21.0.0 build 17096。被测生产文件见[代码 SHA-256 清单](evaluation-code-sha256.json)，各阶段输出与回执摘要见 `evaluation.json` 的 `current_candidate`。这些是本版本的新证据，不继承下面的历史 PASS。
+
+| 本次检查 | 实际结果与范围 |
+| --- | --- |
+| 离线回归 | 91 项 Python 测试通过，包含身份、媒体和交接反例；2 项 Node 包解析/技能挂载测试通过，后者不等于全新 DSH profile 安装测试 |
+| 原生导入与格式化 | 同一公开论文的两个 PDF 文件只新增一条记录，隔离样例库 190→191；保留 #60，新增 #2470；Nature 下两处引文、两条书目、零临时引文 |
+| 原生删除、更新与重插 | 在 Word 中删除新增引文域并经官方 CWYW 更新，计数 2→1；在 Word 插回临时引文并经官方宏格式化，恢复 1→2；各保存阶段零临时引文 |
+| 重开与视觉 | 初次交付和重插后均由 Word 只读重开、导出一页 PDF；实际查看重插后的整页，两处上标和两条书目可见，未见截断或重叠；只适用于这个小型样例 |
+| 交接核验 | 总状态 REVIEW；两处引文身份、新 #2470 的独立源 PDF 字节匹配、旧 #60 记录和 12 个分组及两个旧 PDF 的保留检查通过 |
+| 固定主库配置 | 候选角色、一个保护稿件及其 #60、所需分组和基线保留检查通过；没有发布或写回主库 |
+| 缺 PDF 反例 | 开启“所有已引记录必须有内部 PDF”后按预期 FAIL，定位到原先就没有内部 PDF 的 #60 |
+| 样例来源保护 | 17 个已冻结样例输入文件全部保持原哈希，0 个改变 |
+
+交接结果保留 REVIEW：旧 #60 无内部 PDF，样例库还带一个 XLS 附件，不能把它算成 PDF。新增 PDF 的源文件一致性通过，不代表全部旧全文已经齐全，也不判断论文是否支持具体科学主张。固定主库配置只保护明确列出的一个样例稿，不扩称所有历史稿件。
+
+原生操作使用隔离的公开样例库、自编文稿和公开论文，正式项目主库和稿件不作写入测试对象。代码清单不包含仍可更新的说明文件或最终安装包；安装包摘要由对应发布记录另行绑定。完整数据库 integrity_check、未覆盖区域的复杂引文和其他 Office/EndNote 版本仍不在本轮验收范围。
+
+## 历史桌面案例：0.1.0 记录
+
+原始回执在提交 `a1da89dbdd39ee40312d0113312cc9cc1b165782` 的 `docs/evaluation.json` 中，记录日期为 2026-11-21，release 为 0.1.0。它没有单独记录被测代码提交或安装包摘要，因此这些值保持未知；上述提交用于定位证据文件，不能冒充被测代码版本。
+
+当时的环境是 Windows、Microsoft Word `16.0.17932.21140`、EndNote 21 `21.0.0 build 17096` 和 DSH `0.2.2-rc.5`。同一篇公开 PDF 的两份副本只新增一条记录，副本库活跃记录数为 190→191。Word 官方 CWYW 生成引文后，删除新增引文并更新，书目数从 2 变为 1；重插后恢复为 2。原始回执中的全部字段保留在 `historical_evidence[].original_report`。
+
+| 历史保存文件 | 引文位置 | 书目条目 | 内嵌记录号 |
 | --- | ---: | ---: | --- |
-| Partially cited input | 1 | 1 | Wiegrebe `#60` |
-| Delivered file | 2 | 2 | Wiegrebe `#60`, Sandve `#2470` |
-| After removing Sandve in Word | 1 | 1 | Wiegrebe `#60` |
-| After reinserting Sandve in Word | 2 | 2 | Wiegrebe `#60`, Sandve `#2470` |
-| Re-run against updated 191-record library | 2 | 2 | Wiegrebe `#60`, Sandve `#2470` |
+| 部分已引用的输入稿 | 1 | 1 | 60 |
+| 副本交付稿 | 2 | 2 | 60、2470 |
+| 在 Word 中删去新增引文后 | 1 | 1 | 60 |
+| 从配套库重插后 | 2 | 2 | 60、2470 |
+| 以更新后的副本库再次运行 | 2 | 2 | 60、2470 |
 
-## Pre-import Preview, Deduplication & Copy Isolation
+原回执还记录 7/7 个来源文件未变、21 项离线 Python 测试及 2 项 DSH 包测试。它没有验证模型自主选择文献的准确性。
 
-* **Page-grounded preview first.** Read-only batch preview parses local PDFs offline across up to 30 two-column pages, extracts all page-1 authors, filters publisher header slugs, matches journal abbreviations and `±1` Epub years, displays the exact `[+Cite]` sentence anchor and verbatim PDF page excerpt for review, flags any missing/edited draft sentences together in one pass, and refuses to proceed (`REVIEW` / `FAIL`) if an excerpt is absent from the cited PDF page.
-* **Copy-only library writes & rollback safety.** All source `.enl`, `.Data`, PDF, and input DOCX SHA-256 digests remain unchanged (`7/7` verified). Re-running with the updated 191-record copy produces `0` duplicate imports.
-* **Host & automated suite coverage.** DeepSeek Harness `0.2.2-rc.5` loads both `cite-from-pdfs` and `endnote-cwyw` cleanly in an isolated profile; all `59/59` offline Python unit tests and `2/2` DSH plugin package tests pass.
+## 0.3.0 记录的归属纠正
 
-## Reproduce the inputs
+提交 `fbe281489c9e17399f57ced3722b496ffd52e516` 把同一文件中的日期改为 2026-11-24、版本改为 0.3.0，并更新为 59 项离线 Python 测试；其中 saved_documents 的原生 2→1→2 数据并未改变。0.3.0 的实现此前已在 `acbe10a0ad5a35122b00d14d1cba4a2bfc93070b` 更新，涉及导入、插入准备和窗口控制等代码。
 
-1. Copy EndNote 21's local `Sample_Library_21.enlx` into a new folder, restore `.enl` + `.Data` (`190` active, `2` trashed), confirm Wiegrebe (2008), then close EndNote.
-2. Create an input DOCX containing the two sample paragraphs (`examples/seed.md`) with Wiegrebe formatted in `Nature` style via EndNote CWYW.
-3. Download Sandve et al. (2013) *Ten Simple Rules for Reproducible Computational Research* as `01-rules.pdf` and duplicate it as `02-renamed-copy.pdf`.
-4. Run preview and copy-isolated formatting (`examples/plan.json`, citing Rule 1 on physical page 2) to obtain the delivered Word + library copy pair, then test live deletion/reinsertion inside Word's EndNote tab and inspect with `audit_cwyw_docx.py`.
+本次纠正把原生数据归还给原始历史回执；0.3.0 报告中的 59 项离线测试和 2 项包测试作为该版本的历史报告单独列出。同版本完整原生往返未在这份证据中建立，标记 `UNVERIFIED`。没有将“旧测试仍有参考价值”写成“新版重新通过”。
 
-## Scope
+## 隔离原生测试输入
 
-Desktop CWYW formatting and library import require local Windows Microsoft Word and EndNote Desktop; non-interactive/sandboxed desktop sessions cleanly fail fast with an explicit interactive-desktop prompt (`WindowInterference`). Records whose DOI metadata embeds raw carriage returns (such as the sample Yovel 2008 entry) can split into two bibliography paragraphs under Nature style and are rejected by the strict reference-count gate.
+1. 将 EndNote 自带的 Sample Library 恢复到新目录，保存后正常关闭。只操作这个副本。
+2. 用 `examples/seed.md` 的自编段落制作小型 DOCX，经官方 CWYW 插入既有文献。
+3. 使用公开的 Sandve 等人 2013 年论文 *Ten Simple Rules for Reproducible Computational Research* 作为补引案例，按 `examples/plan.json` 核对物理第 2 页证据。
+4. 通过预演、候选库导入、官方格式化和独立审计，保存输出。再在 Word EndNote 选项卡实际删除、更新、关闭重开、重插并更新；冻结每个保存文件和配套库的摘要。
+
+新脚本的静态 PASS 不证明它经过官方 Word 插入。没有可交互桌面、被无关窗口阻挡或原生操作失败时，保留真实结果和恢复回执，不能把恢复另存成功记成再次刷新通过。
+
+## 范围说明
+
+静态检查不打开 Word。它检查的字段范围、数据库身份依据和允许变化的包成员必须在报告中可见；缺少对应输入的项目为未验证。脚注/尾注的残留临时引文扫描不等于这些区域的完整 CWYW 域审计。完整 SQLite integrity_check 若因专有排序规则不可用而未执行，也应保留未执行状态。
+
+本页只说明技术验收，不宣称对所有文稿、所有 EndNote 版本或真实协作者工作效率的普遍效果。

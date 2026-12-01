@@ -1,14 +1,137 @@
 {
+  "schema": 2,
+  "updated": "2026-12-02",
+  "evidence_policy": "Report commits locate evidence; they are not tested-code commits. Historical native results do not establish acceptance for later releases.",
+  "current_candidate": {
+    "release": "0.4.0",
+    "tested_commit": "6460dcea680de9c1f939e2a1f0cb444ec8ea2f55",
+    "tested_code_sha256_manifest": "evaluation-code-sha256.json",
+    "tested_at": "2026-12-02",
+    "platform": {
+      "os": "Windows",
+      "python": "3.13.9 (conda base)",
+      "word": "16.0.17932.21140",
+      "endnote": "21.0.0 build 17096"
+    },
+    "public_fixture": {
+      "source": "Isolated EndNote sample library, authored two-paragraph document and the public Sandve 2013 paper",
+      "pdf_files": 2,
+      "unique_selected_papers": 1,
+      "before_active_records": 190,
+      "after_active_records": 191,
+      "new_record_ids": [2470],
+      "existing_cited_record_ids": [60],
+      "style": "Nature"
+    },
+    "checks": {
+      "sample_source_preservation": {
+        "status": "PASS",
+        "frozen_files_checked": 17,
+        "changed_files": 0,
+        "scope": "Frozen public sample inputs for this isolated test",
+        "receipt_sha256": "99E42AA58F419802B98E329FA6C04452353A7E51BB2FE7048D9AA6FC6C207CE7"
+      },
+      "offline_python": {
+        "status": "PASS",
+        "tests_passed": 91,
+        "command": "python -B -m unittest discover -s tests -p test_*.py -v",
+        "receipt_sha256": "D3FFFB9B967C9645BDEBB102B92A6596C1007B77426F557F6D6E341B88042B44"
+      },
+      "dsh_package": {
+        "status": "PASS",
+        "tests_passed": 2,
+        "command": "node --test tests/dsh.test.mjs",
+        "scope": "Package resolution and Cordis skill mount/unload; not a fresh DSH-profile installation",
+        "receipt_sha256": "8780AA9FCA5034075AC59FC032E69FFFE3032789DEDFFBE0746439FDF1224B35"
+      },
+      "isolated_handoff": {
+        "status": "REVIEW",
+        "required_checks_passed": true,
+        "citation_identity": "PASS",
+        "source_pdf_verification": "PASS",
+        "source_record_id": 2470,
+        "source_pdf_sha256": "35648a3880bdd8bf30e8212a3847b7bd35f504ee5ccbd1ad3856d206acd181db",
+        "baseline_preservation": "PASS",
+        "protected_record_ids": [60],
+        "groups_checked": 12,
+        "previous_pdf_files_preserved": 2,
+        "cited_records_without_internal_pdf": [60],
+        "other_inventory_findings": ["One pre-existing linked XLS is not a PDF"],
+        "receipt_sha256": "FB52DDFA339B2B80B8AED3F87207F9DD0865D9AA53DDAB07BE435B96043A43FE"
+      },
+      "project_contract": {
+        "status": "PASS",
+        "overall_handoff_status": "REVIEW",
+        "role": "candidate",
+        "protected_documents_checked": 1,
+        "protected_record_ids": [60],
+        "baseline_preservation": "PASS",
+        "publication_performed": false,
+        "receipt_sha256": "94420C77E3297F4BF6CBB751F1CF5747D1F42CB162092F6503983ADB75B739FE"
+      },
+      "required_pdf_negative": {
+        "status": "PASS",
+        "expected_audit_status": "FAIL",
+        "actual_audit_status": "FAIL",
+        "reason": "Requiring internal PDFs for every cited record correctly rejects the pre-existing missing PDF for #60",
+        "receipt_sha256": "41C6EB50845394421A5EC0376F80A952A781811D5179A42250B52A93A42135E2"
+      },
+      "native_format": {
+        "status": "PASS",
+        "citation_groups": 2,
+        "references": 2,
+        "temporary_citations": 0,
+        "record_ids": [60, 2470],
+        "output_docx_sha256": "9AE6A17049C7E351FCEAB22F345734527A316245D6919D9BE35573A0EFC2D8DC",
+        "receipt_sha256": "E41F4F96D48F63F51F11C7A4D592E038607DA8D4D515E3D31C6610604224E6DA"
+      },
+      "native_reopen": {
+        "status": "PASS",
+        "scope": "Read-only Word reopening and native PDF export before and after the edit loop",
+        "pages": 1,
+        "final_receipt_sha256": "5DD0F859A3956DCD344EC01D5CA1FD63D4FDDEA3C4D61E213A1186793F685012"
+      },
+      "native_delete_refresh_reinsert": {
+        "status": "PASS",
+        "scope": "Native Word field removal followed by official CWYW update; temporary citation reinserted in Word and formatted by the official CWYW macro",
+        "citation_groups": [2, 1, 2],
+        "references": [2, 1, 2],
+        "temporary_citations_each_saved_stage": 0,
+        "removed_docx_sha256": "274B7E4C78442C3FC3A5CDAB93EF7760EDCA8EC96CA2705D442D4FBF7890CF62",
+        "final_docx_sha256": "B0570D291954D8E4A5A456F63BB293D5DA44B37FC1350C127774313BB9C1E7FF",
+        "removal_receipt_sha256": "C6D3C50D14AAA83249BA6C221C5D77659F4D2157485BD5ABA3D6221ABFB39B26",
+        "reinsertion_receipt_sha256": "CA90A1821CC59E0B7496CF7254BBA17DFD2DC02EF6B554DAC1460EE1AA878534"
+      },
+      "visual_qa": {
+        "status": "PASS",
+        "scope": "Single public one-page fixture only: two superscript citations and two bibliography entries visible, no observed clipping or overlap",
+        "final_pdf_sha256": "18DF51E04A3882BD381682F319FCF2FA8A73D6A06A7496EA59A605C9B06BBF73",
+        "inspected_preview_sha256": "2F670F09DCEDB4E0F88BA9351F02A9558DBB94A0ACECB418CAE07AF3EE14913B"
+      }
+    },
+    "note": "Tested production files match tested_commit and the separate code manifest; tests ran before commit with identical production hashes. Receipts were read from isolated test outputs; private absolute paths and the full library are not published. Handoff REVIEW is retained because old attachments are not all available. These cases do not establish universal document or platform support."
+  },
+  "historical_evidence": [
+  {
+    "evidence_id": "native-sample-library-20261121",
+    "recorded_release": "0.1.0",
+    "record_date": "2026-11-21",
+    "report_commit": "a1da89dbdd39ee40312d0113312cc9cc1b165782",
+    "report_path": "docs/evaluation.json",
+    "tested_code_commit": null,
+    "tested_package_sha256": null,
+    "provenance_limit": "The original report did not separately pin the tested code or package. It is retained with its original release label.",
+    "original_report": {
   "schema": 1,
-  "date": "2026-11-24",
-  "release": "0.3.0",
+  "date": "2026-11-21",
+  "release": "0.1.0",
   "platform": {
     "os": "Windows",
     "word": "16.0.17932.21140",
     "endnote": "21.0.0 build 17096",
     "dsh": "0.2.2-rc.5"
   },
-  "test_scope": "Windows Word 16 + EndNote 21 live CWYW 2->1->2 round-trip, DSH 0.2.2-rc.5 isolated profile load, batch PDF page/excerpt preview, zero-space Nature post-period placement, and 59 offline unit tests",
+  "test_scope": "Native backend with a fixed public evidence plan, isolated community package replay and saved-document edits",
   "public_inputs": {
     "source": "EndNote 21 example library plus authored two-paragraph manuscript",
     "selected_pdf_files": 2,
@@ -112,8 +235,27 @@
   "source_files_total": 7,
   "dsh_profile_skills_loaded": 2,
   "identical_packaged_python_files": 13,
-  "offline_python_cases_passed": 59,
+  "offline_python_cases_passed": 21,
   "dsh_package_tests_passed": 2,
   "model_driven_selection_tested": false,
   "known_limit": "Embedded paragraph breaks in bibliographic metadata can split one visible entry into two paragraphs. The exact-count gate rejects the resulting document."
+    }
+  },
+  {
+    "evidence_id": "offline-report-20261124",
+    "recorded_release": "0.3.0",
+    "record_date": "2026-11-24",
+    "report_commit": "fbe281489c9e17399f57ced3722b496ffd52e516",
+    "implementation_commit": "acbe10a0ad5a35122b00d14d1cba4a2bfc93070b",
+    "tested_code_commit": null,
+    "tested_package_sha256": null,
+    "offline_python": {"status": "REPORTED_PASS", "cases_passed": 59},
+    "dsh_package": {"status": "REPORTED_PASS", "cases_passed": 2},
+    "native_roundtrip": {
+      "status": "UNVERIFIED",
+      "reason": "The saved_documents entries were inherited unchanged from the 0.1.0 record; no corresponding 0.3.0 roundtrip receipt was added."
+    },
+    "correction": "Later offline results are separate from inherited native evidence. No new historical pass is inferred."
+  }
+  ]
 }

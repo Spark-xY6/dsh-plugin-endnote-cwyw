@@ -1,6 +1,6 @@
 ---
 name: endnote-cwyw
-description: Insert, update, recover, and validate genuine EndNote Cite While You Write (CWYW) citations in Microsoft Word DOCX files on Windows using the installed EndNote Word add-in. Use when converting temporary `{Author, Year #Record}` or static numbered citations into editable EndNote fields, adding references to an existing CWYW document, refreshing an EndNote bibliography or output style, verifying `EN.CITE`/`EN.CITE.DATA`/`EN.REFLIST` and Traveling Library metadata, or diagnosing Word/EndNote COM failures.
+description: Insert, update, recover, and validate genuine EndNote Cite While You Write (CWYW) citations in Microsoft Word DOCX files on Windows using the installed EndNote Word add-in. Use for temporary/static citation conversion, additions or bibliography refresh, EndNote field and Traveling Library checks, or Word/EndNote COM diagnosis. Also audit manuscript/library handoffs, attachment availability and independent source-byte matches, and permanent-master continuity for explicitly protected documents and groups.
 ---
 
 # EndNote CWYW
