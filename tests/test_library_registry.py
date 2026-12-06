@@ -129,6 +129,77 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(plan["mappings"], [])
         self.assertTrue(plan["review"])
 
+    def distinct_review_fixture(self):
+        self.duplicate()
+        self.sql("UPDATE refs SET electronic_resource_number='10.5555/other-version' WHERE id=3")
+        registry.sync(self.config)
+        state = self.state()
+        records = [state["library"]["records"][str(i)] for i in [1, 3]]
+        review = {"schema": "endnote-pair-review/1", "library_id": LIBRARY_ID,
+                  "record_ids": [1, 3], "decision": "distinct_publications", "reason": "Synthetic separate works",
+                  "record_sha256": {str(r["record_id"]): registry.signature(r) for r in records},
+                  "evidence": [{"record_id": r["record_id"], "doi": r["doi"],
+                                "url": "https://example.org/synthetic", "finding": "Synthetic test evidence"}
+                               for r in records]}
+        path = self.root / "pair-review.json"
+        path.write_text(json.dumps(review), encoding="utf-8")
+        return path, review
+
+    def test_review_survives_sync_without_mutating_library_or_protected_document(self):
+        path, _ = self.distinct_review_fixture()
+        before = [registry.digest(p) for p in (self.enl, self.database, self.docx)]
+        self.assertEqual(registry.record_review(self.config, path)["status"], "RECORDED")
+        self.assertEqual(registry.record_review(self.config, path)["status"], "ALREADY_RECORDED")
+        registry.sync(self.config)
+        plan = registry.plan_dedup(self.state())
+        self.assertEqual(plan["review"], [])
+        self.assertEqual(plan["mappings"], [])
+        self.assertEqual(len(plan["reviewed_distinct"]), 1)
+        self.assertEqual(before, [registry.digest(p) for p in (self.enl, self.database, self.docx)])
+
+    def test_changed_reviewed_record_returns_to_review(self):
+        path, _ = self.distinct_review_fixture()
+        registry.record_review(self.config, path)
+        self.sql("UPDATE refs SET notes='Changed metadata' WHERE id=3")
+        registry.sync(self.config)
+        plan = registry.plan_dedup(self.state())
+        self.assertEqual(plan["reviewed_distinct"], [])
+        self.assertEqual(plan["review"][0]["record_ids"], [1, 3])
+        with self.assertRaisesRegex(ValueError, "fingerprints"):
+            registry.record_review(self.config, path)
+
+    def test_review_cannot_hide_equivalent_records_or_claim_other_library(self):
+        path, review = self.distinct_review_fixture()
+        review["library_id"] = "wrong-library"
+        path.write_text(json.dumps(review), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "library"):
+            registry.record_review(self.config, path)
+        review["library_id"] = LIBRARY_ID
+        self.sql("UPDATE refs SET electronic_resource_number=(SELECT electronic_resource_number FROM refs WHERE id=1) WHERE id=3")
+        registry.sync(self.config)
+        review["record_sha256"] = {str(i): registry.signature(self.state()["library"]["records"][str(i)]) for i in [1, 3]}
+        path.write_text(json.dumps(review), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "different DOIs"):
+            registry.record_review(self.config, path)
+
+    def test_review_requires_both_matching_source_entries_and_current_state(self):
+        path, review = self.distinct_review_fixture()
+        original = copy.deepcopy(review)
+        for change in (lambda r: r.update(evidence=[]),
+                       lambda r: r["evidence"][1].update(record_id=1),
+                       lambda r: r["evidence"][1].update(doi="10.5555/wrong"),
+                       lambda r: r["evidence"][1].update(finding=None),
+                       lambda r: r["evidence"][1].update(url="file:///local.txt")):
+            review = copy.deepcopy(original)
+            change(review)
+            path.write_text(json.dumps(review), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                registry.record_review(self.config, path)
+        path.write_text(json.dumps(original), encoding="utf-8")
+        self.sql("UPDATE refs SET notes='unsynced' WHERE id=3")
+        with self.assertRaisesRegex(ValueError, "Library changed"):
+            registry.record_review(self.config, path)
+
     def alter_docx(self, transform):
         with ZipFile(self.docx) as source:
             contents = [(info, source.read(info.filename)) for info in source.infolist()]

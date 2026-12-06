@@ -290,6 +290,72 @@ def diagnose(state, documents=None):
     return result
 
 
+def distinct_review(state, left, right):
+    """Reuse an evidence-backed decision only while both record identities are unchanged."""
+    ids = sorted([left["record_id"], right["record_id"]])
+    for decision in reversed(state.get("pair_reviews", [])):
+        if (decision.get("record_ids") == ids and
+                decision.get("library_id") == state["library"]["library_id"] and
+                decision.get("decision") == "distinct_publications" and
+                decision.get("record_sha256") == {str(r["record_id"]): signature(r) for r in (left, right)}):
+            return decision
+    return None
+
+
+def record_review(config, review_path):
+    """Record checked primary-source evidence; this never authorizes record deletion."""
+    supplied = json.loads(Path(review_path).read_text(encoding="utf-8"))
+    if supplied.get("schema") != "endnote-pair-review/1":
+        raise ValueError("Expected endnote-pair-review/1")
+    index = Path(config["index_dir"])
+    with locked(index):
+        state = read_state(config)
+        assert_fresh(config, state)
+        ids = supplied.get("record_ids")
+        if (not isinstance(ids, list) or len(ids) != 2 or
+                any(type(i) is not int or i <= 0 for i in ids) or ids != sorted(set(ids))):
+            raise ValueError("Provide two sorted, distinct positive record IDs")
+        records = [state["library"]["records"][str(i)] for i in ids]
+        fingerprints = {str(r["record_id"]): signature(r) for r in records}
+        if (supplied.get("library_id") != state["library"]["library_id"] or
+                supplied.get("record_sha256") != fingerprints or
+                any(r["trash_state"] != 0 for r in records)):
+            raise ValueError("Review library, active records or fingerprints do not match")
+        dois = [Identity.from_record(r).doi for r in records]
+        pmids = [Identity.from_record(r).pmid for r in records]
+        if (not all(dois) or dois[0] == dois[1] or
+                (all(pmids) and pmids[0] == pmids[1]) or equivalent(*records)):
+            raise ValueError("Distinct-publication review requires non-conflicting, different DOIs")
+        evidence = supplied.get("evidence", [])
+        if (supplied.get("decision") != "distinct_publications" or
+                not isinstance(supplied.get("reason"), str) or not supplied["reason"].strip() or
+                not isinstance(evidence, list) or len(evidence) != 2):
+            raise ValueError("Provide the decision, explanation and primary-source evidence for both records")
+        for rid, doi in zip(ids, dois):
+            witnesses = [e for e in evidence if isinstance(e, dict) and e.get("record_id") == rid]
+            if len(witnesses) != 1:
+                raise ValueError("Each record needs exactly one evidence entry")
+            witness = witnesses[0]
+            url = urlsplit(str(witness.get("url", "")))
+            finding = witness.get("finding")
+            if (normalize_doi(witness.get("doi")) != doi or url.scheme not in {"https", "http"} or
+                    not url.netloc or not isinstance(finding, str) or not finding.strip()):
+                raise ValueError("Evidence must name the matching DOI, source URL and inspected finding")
+        if distinct_review(state, *records):
+            return {"status": "ALREADY_RECORDED", "record_ids": ids}
+        archive = index / "history" / (signature(state) + ".json")
+        if not archive.exists():
+            write_json(archive, state)
+        decision = dict(supplied, reviewed_utc=datetime.now(timezone.utc).isoformat())
+        state.setdefault("pair_reviews", []).append(decision)
+        state["dedup_plan"] = plan_dedup(state)
+        assert_fresh(config, state)
+        write_json(index / "index.json", state, replace=True)
+        return {"status": "RECORDED", "record_ids": ids,
+                "review_groups": len(state["dedup_plan"]["review"]),
+                "reviewed_distinct": len(state["dedup_plan"]["reviewed_distinct"])}
+
+
 def plan_dedup(state):
     library = state["library"]
     active = {int(rid): rec for rid, rec in library["records"].items() if rec["trash_state"] == 0}
@@ -305,14 +371,18 @@ def plan_dedup(state):
                 buckets.setdefault(key, set()).add(rid)
     pairs = {tuple(sorted((a, b))) for ids in buckets.values() for a in ids for b in ids if a < b}
     adjacency = {}
-    reviews = []
+    reviews, reviewed_distinct = [], []
     for a, b in sorted(pairs):
         outcome = compare(identities[a], identities[b])
         if equivalent(active[a], active[b]):
             adjacency.setdefault(a, set()).add(b)
             adjacency.setdefault(b, set()).add(a)
         elif outcome != "different":
-            reviews.append({"record_ids": [a, b], "reason": "identity_conflict_or_incomplete_evidence"})
+            decision = distinct_review(state, active[a], active[b])
+            if decision:
+                reviewed_distinct.append(decision)
+            else:
+                reviews.append({"record_ids": [a, b], "reason": "identity_conflict_or_incomplete_evidence"})
     blocked_ids = {rid for review in reviews for rid in review["record_ids"]}
     seen, groups, mappings = set(), [], []
     for seed in sorted(adjacency):
@@ -348,6 +418,7 @@ def plan_dedup(state):
             "source": state["source"], "documents": {p: d["sha256"] for p, d in state["documents"].items()},
             "scope": "explicit_protected_documents_only", "protected_ids": sorted(protected),
             "active_count": len(active), "groups": groups, "review": reviews,
+            "reviewed_distinct": reviewed_distinct,
             "mappings": mappings, "citation_problems": problems,
             "status": "BLOCKED" if problems else "REVIEW" if reviews else "READY",
             "execution": "PLAN_ONLY; native Trash plus post-audit required"}
@@ -384,6 +455,7 @@ def sync(config):
                 documents[name] = document_record(name)
         state = {"schema": SCHEMA, "parser_sha256": version, "source": source, "snapshot": str(snapshot), "library": library,
                  "documents": documents, "dedup_history": old.get("dedup_history", []) if old else [],
+                 "pair_reviews": old.get("pair_reviews", []) if old else [],
                  "knowledge_cards": old.get("knowledge_cards", {}) if old else {},
                  "card_sources": old.get("card_sources", {}) if old else {},
                  "card_aliases": old.get("card_aliases", {}) if old else {},
@@ -757,7 +829,7 @@ def prepare_repair(config, docx, output):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["sync", "status", "search", "plan-dedup", "record-dedup", "diagnose", "prepare-repair", "format-policy", "card-source", "annotate"])
+    parser.add_argument("command", choices=["sync", "status", "search", "plan-dedup", "record-dedup", "record-review", "diagnose", "prepare-repair", "format-policy", "card-source", "annotate"])
     parser.add_argument("--project-config", type=Path, required=True)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--docx", type=Path)
@@ -768,6 +840,7 @@ def main(argv=None):
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--after-snapshot", type=Path)
     parser.add_argument("--receipt", type=Path)
+    parser.add_argument("--review", type=Path)
     parser.add_argument("--choice", choices=["defer_to_final", "audit_only", "optimize_now"])
     parser.add_argument("--phase", choices=["draft", "final"], default="draft")
     parser.add_argument("--profile", choices=["none", "qualify-nature"], default="none")
@@ -776,6 +849,10 @@ def main(argv=None):
         config = load_config(args.project_config)
         if args.command == "sync":
             result = sync(config)
+        elif args.command == "record-review":
+            if not args.review:
+                raise ValueError("record-review needs --review")
+            result = record_review(config, args.review)
         elif args.command == "record-dedup":
             if not all([args.plan, args.after_snapshot, args.receipt]):
                 raise ValueError("record-dedup needs --plan, --after-snapshot and --receipt")

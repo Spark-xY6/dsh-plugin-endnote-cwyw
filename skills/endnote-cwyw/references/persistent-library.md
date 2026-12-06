@@ -43,6 +43,14 @@ Use DOI/PMID with corroborating metadata or complete compatible title/author/yea
 
 The helper generates a plan; it does **not** delete or rewrite EndNote SQL. Use EndNote-native operations for the exact reviewed IDs, preferably the verified native controls; use computer use only when needed. Keep before/after frozen snapshots, native operation logs and an independent post-audit. Do not empty Trash.
 
+### Resolve a false duplicate once, then reuse the evidence
+
+Same-title articles, an original and its erratum, and separately published language versions must not be merged merely because the title matches. Inspect primary bibliographic sources for each record. Save an `endnote-pair-review/1` JSON with the exact `library_id`, two sorted `record_ids`, `record_sha256` (the registry's `signature(record)` for each complete indexed record), `decision: "distinct_publications"`, a specific `reason`, and two `evidence` entries. Each entry names its `record_id`, matching `doi`, primary source `url` and inspected `finding`.
+
+`record-review --project-config <project.json> --review <review.json>` stores that checked decision in the sidecar, archives the previous index and keeps both records. The plan separates `reviewed_distinct` from unresolved `review`. A changed record fingerprint automatically returns the pair to review; rerunning an unchanged decision is idempotent. This narrow path requires two different, non-conflicting DOIs and cannot override equivalent records or authorize deletion. The command validates the receipt structure and identity, not the truth of a webpage: the agent must actually inspect the source before recording it. It does not change the separate import planner's identity rules.
+
+For filename-only internal notes, recover both linked files and compare verified bytes/content before deciding. One external file with that name does not prove two missing attachments were identical. Keep `exists: false`, `bytes: null`, `sha256: null` for missing files; zero bytes describes an existing empty file. Internal notes and AI-generated reading plans are not primary literature to cite as papers.
+
 `record-dedup` accepts an unchanged generated plan, the frozen post-operation snapshot and an independently produced JSON receipt containing `plan_sha256`, `before_sha256`, `after_sha256`, and actual `PASS` values for `native_trash`, `metadata_preservation`, `attachment_bytes`. Never write these PASS values merely to satisfy the command. The helper additionally verifies active/Trash transitions, identity, group unions and retained attachment links. The receipt is evidence of work already performed, not an execution command or a replacement for attachment-byte checks.
 
 ```powershell
