@@ -10,6 +10,7 @@ Use the existing tested surface rather than rediscovering controls on every task
 | Insert/update citations | Word COM `Application.Run("ENFormatBibliography")` via installed CWYW | Existing supported implementation; explicit target candidate library required. |
 | Style selection | Read `EN.Layout`; skip dialog if already correct. Otherwise `ENFormatBibliographyDlg` and verified native ComboBox/control text | Existing Windows-native controls; a dialog/control ID is version-dependent, not a stable cross-version API. |
 | Bibliographic import | Existing native EndNote tagged import route (`sync_to_endnote.py`) | Copies library, verifies exact opened library, imports delta only and validates records after normal close. |
+| Title/DOI/PMID list to importable metadata | PubMed ESearch/EFetch MEDLINE; Crossref JSON; local NBIB/RIS/ENW writers | `bibliography_batch.py`; complete input accounting and persistent cache. No PDF access or UI needed. |
 | Select duplicate rows, merge fields, move to Trash | EndNote native controls with exact ID/selection verification; computer use if unsupported | No generic complete API is claimed or fabricated. Some project-specific Win32 operations were used historically; their old success is not acceptance for a new script/build. |
 | Unexpected dialogs, unsupported records/layouts | Inspect state; computer use as bounded fallback | Stop blind retries and never terminate the user's pre-existing Word/EndNote processes. |
 

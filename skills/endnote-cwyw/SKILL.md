@@ -1,6 +1,6 @@
 ---
 name: endnote-cwyw
-description: Maintain a permanent EndNote library and reusable full-text literature cards, deduplicate without breaking cited IDs, diagnose missing Word references, and insert or refresh genuine CWYW fields on Windows. Includes optional qualify citation-format checks, persistent local search and manuscript/library handoff audits.
+description: Maintain a permanent EndNote library, import title/DOI/PMID lists without needing full-text downloads, build reusable full-text literature cards, deduplicate without breaking cited IDs, diagnose missing Word references, and insert or refresh genuine CWYW fields on Windows. Includes optional qualify citation-format checks and persistent local search.
 ---
 
 # EndNote CWYW
@@ -42,6 +42,8 @@ Before live Word/EndNote automation or failure recovery, read [references/window
 - **Repair display-only output after COM is blocked:** preserve the genuine fields and make only an explicitly bounded OOXML display/style correction. Label this as a fallback; it does not synchronize library metadata.
 
 ## Workflow
+
+For an explicit request to add a list of papers, use [batch bibliographic import](references/batch-bibliography.md) first. Resolve titles/DOIs/PMIDs or supplied `.nbib` records into provenance-preserving metadata, export native NBIB where available and common RIS/ENW, and import only missing works on a candidate library. Full-text permission is not a prerequisite for metadata import. Never treat a request to find, read or discuss papers as permission to add them all. Never claim the papers have been read just because their metadata was imported.
 
 ### 1. Freeze and inspect
 

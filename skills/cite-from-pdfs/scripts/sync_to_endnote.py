@@ -487,7 +487,8 @@ def plan_import(items, records, preferred=(), library_id=None):
     return resolved, pending, aliases
 
 
-def sync_candidate(source, candidate_dir, items, work_dir, preferred=(), expected_signature=None):
+def sync_candidate(source, candidate_dir, items, work_dir, preferred=(), expected_signature=None,
+                   import_formatter=format_enw_entry):
     require_closed_endnote()
     source = source.resolve(strict=True)
     before = copy_sdb_snapshot(source, work_dir / "before.eni")
@@ -508,7 +509,7 @@ def sync_candidate(source, candidate_dir, items, work_dir, preferred=(), expecte
     if pending:
         enw = work_dir / "delta_import.enw"
         with enw.open("xb") as handle:
-            handle.write("".join(format_enw_entry(item) for item in pending.values()).encode("utf-8"))
+            handle.write("".join(import_formatter(item) for item in pending.values()).encode("utf-8"))
         import_info = run_endnote_import(candidate, enw)
         if not import_info["cleanly_closed"]:
             raise RuntimeError("EndNote import process did not close cleanly; candidate not accepted")

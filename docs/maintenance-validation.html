@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EndNote 0.5.0 候选版验证记录</title>
+<style>body{font:16px/1.8 'Microsoft YaHei',sans-serif;color:#193247;background:#f5f7fa;margin:0}main{max-width:900px;margin:30px auto;background:white;padding:38px}h1,h2{color:#164e69}table{width:100%;border-collapse:collapse}td,th{border:1px solid #d6e1e8;padding:12px;text-align:left;vertical-align:top}th{background:#eff5f8}code{overflow-wrap:anywhere}a{color:#086888}@media(max-width:700px){main{padding:20px;margin:0}}</style>
+<main><h1>EndNote 0.5.0 候选版验证记录</h1>
+<p>2026-12-06。本地维护与批量书目功能已通过以下检查；这些结果不表示已经发布 GitHub，也不表示本版本已经通过真实 Word/EndNote 的原生操作验收。</p>
+<table><tr><th>检查</th><th>实际结果</th></tr>
+<tr><td>独立源码审查</td><td>最终版本无未解决 CRITICAL/HIGH；允许离线回归、指定单篇书目收集和关闭库后的只读检查。LOW：保守拒绝简单域；部分 XML 阻断分支缺少直接测试。</td></tr>
+<tr><td>Python 回归</td><td>conda base、Python 3.13；135 项通过，10.580 秒。包括已引 ID 保护、未引最大 ID、版本冲突、缓存和稳定 ID、失败时保留旧索引、修复准备、完整 35 页来源提取，以及作者、摘要、XML 和模拟导入检查。</td></tr>
+<tr><td>DSH 插件</td><td>2 项通过：入口和资源可读，两项技能能装载、读取和卸载。</td></tr>
+<tr><td>真实长期索引</td><td>重复扫描复用库记录和全部 3 份已登记稿件；重复搜索复用 FTS 检索行。没有写入源库或 Word。</td></tr>
+<tr><td>真实书目示例</td><td>PMID 43104015 分别以 PMID、DOI 和题目输入，3 条输入合为 1 篇。与用户提供的 NBIB 相比，规范记录的 DOI、标题、20 位作者及顺序、年份、期刊、卷期页、摘要一致。</td></tr>
+<tr><td>字符差异与缓存</td><td>官方 MEDLINE 把两位作者姓名的重音转为普通字母；原始 NBIB 单独保留，RIS/ENW 使用 XML 的 Unicode 名字。未声称两份 NBIB 字节相同。离线重复执行成功，10 次缓存访问，0 次网络请求。</td></tr>
+<tr><td>导入规划</td><td>只读计划识别需新增 1 篇。没有实际运行 native 导入，也没有发布主库。</td></tr></table>
+<h2>验证边界</h2><p>本版本的原生导入、格式化、重新打开、刷新后删除/重插和 Word 视觉检查均为 <strong>UNVERIFIED</strong>。历史版本的桌面验收仍只属于历史版本。</p>
+<p>全文页数和引用原话测试使用合成样例，验证的是覆盖与定位机制，不能证明科学解读正确；没有声称现有库的全部论文已经读完或全部内容卡片已经生成。</p>
+<p>可选 qualify 规则依据实际 2026-05-07 清单及渲染页面整理；它是用户选择后的检查和终稿调整流程，不能称为已自动执行所有排版规则。</p>
+<p>完整可维护记录见同名 Markdown。此 HTML 无外部图片、字体、脚本或网络依赖。</p></main></html>

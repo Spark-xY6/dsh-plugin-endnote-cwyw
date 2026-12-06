@@ -5,6 +5,8 @@ description: "Use a PDF literature collection and a closed EndNote library to ad
 
 # Cite from PDFs
 
+If the user explicitly wants a list of titles, DOIs or PMIDs added to EndNote without supplying PDFs, use [batch bibliographic import](../endnote-cwyw/references/batch-bibliography.md). Metadata collection and deduplicated import do not require downloading full text. This does not waive the page-evidence requirements when placing a scientific citation in Word or authoring a full-text card.
+
 Given the PDF directory, old `.enl` with its paired `.Data`, and DOCX, complete the authorized citation update on copies. Provide the resulting Word and its matching updated library together. Existing genuine EndNote citations may be in the target library or in another EndNote library.
 
 For a first-time user, take the three paths in ordinary language and build the plan yourself. When they ask for a preview, show the exact target sentence, one-based main-document paragraph number, physical PDF page and reuse/add decision. The private `--explain zh` or `--explain en` option prints these details for a local review. Ask the user to resolve only genuinely ambiguous matches. Use the default compact output for shared logs.

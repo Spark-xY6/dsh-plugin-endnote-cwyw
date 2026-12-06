@@ -10,6 +10,7 @@
 
 - [长期维护与去重](skills/endnote-cwyw/references/persistent-library.md)：固定路径、增量复用、文稿保护、去重收据和失效引文修复。
 - [全文内容卡片](skills/endnote-cwyw/references/knowledge-cards.md)：有全文就读全文，保存论点、方法、限制和页码；没有全文才使用明确标注的题目/摘要。
+- [名单批量入库](skills/endnote-cwyw/references/batch-bibliography.md)：题目、DOI、PMID 或 NBIB 转成可导入书目，先去重再加入候选库；全文下载权限不会成为书目入库的前提。
 - [可选 qualify 引文规范](skills/endnote-cwyw/references/qualify-citations.md)：修订中默认暂不优化显示格式，首次询问后保存选择，终稿再处理会被 EndNote 更新覆盖的调整。
 - [接口与备用操作](skills/endnote-cwyw/references/interface-map.md)：优先复用数据库快照、OOXML、Word COM 和现有原生接口；computer-use 用于必要的界面步骤。
 
@@ -32,7 +33,7 @@
 
 ## 怎么用
 
-原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。安装包版本以[仓库发布页](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases)为准；先将实际下载的包放到当前目录：
+原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。当前源码为 0.5.0 候选版，尚未声明已公开发布；正式版本以[仓库发布页](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases)为准。先将实际取得的本地候选包或正式包放到当前目录：
 
 ```powershell
 dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.5.0.tgz').Path
@@ -46,6 +47,7 @@ dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.5.0.tgz'
 | 先看补引方案 | “先列出目标句、PDF 页码摘录、复用和新增记录，再按已授权范围完成。” |
 | 寄出前检查 | “检查这份 Word 与配套库是否对应，列出缺失附件，并与我提供的源 PDF 比较。把静态检查和实际 Word 测试分开报告。” |
 | 固定主库项目 | “按项目配置检查候选库，保护指定稿件的已引记录和分组；保留主库原路径，先给检查结果。” |
+| 名单批量入库 | “把这批 DOI/题目全部加入固定 EndNote 库；先获取 NBIB 或 RIS/ENW，核对身份和重复项，暂时没有全文的也先完成书目入库。” |
 | 静态引用转活域 | “核对每条参考文献，在副本上将静态编号转换为官方 EndNote CWYW 引文。” |
 
 [排障与命令](skills/cite-from-pdfs/references/workflow-and-troubleshooting.md) · [交接与固定主库](skills/endnote-cwyw/references/handoff-and-master-library.md) · [历史基准对比](docs/comparison.md) · [同类方案](docs/landscape.md) · [MIT License](LICENSE)

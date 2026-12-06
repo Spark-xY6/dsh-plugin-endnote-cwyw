@@ -10,6 +10,8 @@ Keep one permanent project library and reusable local index. [Maintenance](skill
 
 ## What it does
 
+- **Add an explicitly requested reference list without needing PDFs.** [Batch metadata import](skills/endnote-cwyw/references/batch-bibliography.md) resolves titles, DOIs, PMIDs or supplied NBIB, preserves original PubMed records, exports RIS/ENW, and deduplicates before importing missing works into a separate candidate library. Cached metadata and receipts persist across sessions.
+
 - **Reconcile citations across libraries.** The same `#60` may identify different papers. Match DOI, PMID and title/author/year metadata, then rebind verified citations through the official EndNote CWYW add-in.
 - **Preview the source page.** Show each target sentence, physical PDF page, excerpt and reuse/import decision. Software verifies where the excerpt occurs; the reader must still judge whether it supports the claim.
 - **Deliver an auditable Word/library pair.** New PDFs are attached to their records. Existing links, file existence and matches to independent source PDFs are separate results. Missing old attachments are reported rather than described as complete.
@@ -27,7 +29,7 @@ Reports separate structure, identity, media preservation, native formatting, reo
 
 ## Use it
 
-Native import and formatting require Windows Microsoft Word, EndNote Desktop and a compatible Python environment. Use the actual package downloaded from the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases):
+Native import and formatting require Windows Microsoft Word, EndNote Desktop and a compatible Python environment. This source is a 0.5.0 candidate and does not claim a public release. Use the actual locally built candidate or a version available on the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases):
 
 ```powershell
 dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.5.0.tgz').Path
