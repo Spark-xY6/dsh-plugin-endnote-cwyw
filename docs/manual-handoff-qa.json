@@ -1,0 +1,45 @@
+{
+  "checks": [
+    {
+      "width": 1200,
+      "overflow": false,
+      "images": 2,
+      "loaded": true,
+      "headings": [
+        "EndNote 人工接续实测",
+        "实测范围与输入",
+        "打开库、关闭窗口之后，自动路线能否接着完成？",
+        "人工在 Word 中刷新：正确库必须保持打开",
+        "文件保护与仍然保留的限制",
+        "给下一次 agent 的接续规则",
+        "证据定位"
+      ],
+      "requests": [],
+      "errors": [],
+      "network": "offline",
+      "isolated_copy": true
+    },
+    {
+      "width": 390,
+      "overflow": false,
+      "images": 2,
+      "loaded": true,
+      "headings": [
+        "EndNote 人工接续实测",
+        "实测范围与输入",
+        "打开库、关闭窗口之后，自动路线能否接着完成？",
+        "人工在 Word 中刷新：正确库必须保持打开",
+        "文件保护与仍然保留的限制",
+        "给下一次 agent 的接续规则",
+        "证据定位"
+      ],
+      "requests": [],
+      "errors": [],
+      "network": "offline",
+      "isolated_copy": true
+    }
+  ],
+  "visual_inspection": "PASS: desktop 1200px and mobile 390px full-page screenshots inspected; all sections and both native images present; no clipped text",
+  "content_consistency": "PASS: same Markdown source, identical reported counts, failures and limitations",
+  "source_editability": "NOT_APPLICABLE: unaltered native application screenshots; no scientific vector figure claimed"
+}

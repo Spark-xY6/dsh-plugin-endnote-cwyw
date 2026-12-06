@@ -1,0 +1,193 @@
+{
+  "schema": "endnote-manual-handoff-native/1",
+  "date": "2026-12-06",
+  "version": "0.5.0",
+  "tested_source_commit": "4c606e685bc987522aaab750a2a16e7377d6a156",
+  "operator": "assistant executing the documented human UI steps through computer-use; no human usability participant",
+  "environment": {
+    "python": "3.13.9 (conda base)",
+    "endnote": "21.0.0 (Bld 17096)",
+    "word": "16.0.17932.21140"
+  },
+  "scope": "isolated sample library and Word copies",
+  "library": {
+    "trash_records": 2,
+    "name": "ManualHandoff.enl",
+    "library_id": "50wxdpzd9vd5r7e9t5b595djrfpttrxw9avp",
+    "active_records": 191
+  },
+  "input": {
+    "main_citations": 1,
+    "sha256": "BA3EB65FBEC3A5F1DF01BDE3F1F8D7194E48FD901517DFBE5CF4301B8E6592E9",
+    "style": "Nature",
+    "temporary_citations": 1,
+    "expected_ids": [
+      60,
+      2470
+    ]
+  },
+  "startup": {
+    "promotional_popup": "NOT_OBSERVED",
+    "welcome_page": "New Library with Open an existing library button",
+    "exact_library_opened": true,
+    "native_file_selection_modal_dismissed": true
+  },
+  "automatic_restart": {
+    "references": 2,
+    "native_reopen": "PASS",
+    "status": "PASS",
+    "settings_ids": [
+      60,
+      2470
+    ],
+    "temporary": 0,
+    "field_ids": [
+      60,
+      2470
+    ],
+    "sha256": "19B12C250BFB5A909D8D64E8E3557430292ECAB50F77EDB806A018551E5045BB",
+    "main_citations": 2,
+    "identity": "PASS",
+    "native_format": "PASS"
+  },
+  "negative_refresh_without_open_library": {
+    "references": 2,
+    "sha256": "81B61942DBEB3252BB0F4F2C2544EBD784319EB2E4917DFC8A7038A50D6B3385",
+    "status": "FAIL",
+    "settings_ids": [],
+    "temporary": 0,
+    "interpretation": "Visible citations remained correct; saved library-record association was empty.",
+    "main_citations": 2,
+    "identity": "PASS",
+    "field_ids": [
+      60,
+      2470
+    ]
+  },
+  "manual_refresh_with_open_library": {
+    "references": 2,
+    "superscript": true,
+    "status": "PASS",
+    "settings_ids": [
+      60,
+      2470
+    ],
+    "temporary": 0,
+    "sha256": "D2ABA6791189AD6343F29CBA397737791AAFA909DFDAAC9CCC744C7C68E1413C",
+    "main_citations": 2,
+    "native_refresh": "PASS",
+    "identity": "PASS",
+    "native_visual_check": "PASS",
+    "field_ids": [
+      60,
+      2470
+    ]
+  },
+  "preservation": {
+    "baseline_status": "PASS",
+    "linked_pdfs_checked": 3,
+    "failed_copy_retained": true,
+    "changed_groups": 0,
+    "changed_linked_pdfs": 0,
+    "original_changed": 0,
+    "groups_checked": 12,
+    "original_files": 8,
+    "protected_records": [
+      60,
+      2470
+    ]
+  },
+  "handoff_static": {
+    "required_checks": {
+      "document_structure_and_identity": true,
+      "supplied_source_pdf_matches": true,
+      "baseline_preservation": true,
+      "inputs_unchanged_during_audit": true
+    },
+    "explanation": "REVIEW retained for an existing non-PDF attachment and cited record without internal PDF. No independent source PDFs supplied; baseline byte preservation is a separate check.",
+    "independent_source_pdf_verification": "UNVERIFIED",
+    "non_pdf_attachment_count": 1,
+    "status": "REVIEW",
+    "cited_without_internal_pdf": [
+      60
+    ]
+  },
+  "not_tested": [
+    "human usability or timing benefit",
+    "promotional popup",
+    "native import or deduplication",
+    "native deletion and reinsertion",
+    "other host versions",
+    "production master or manuscript"
+  ],
+  "code_sha256": [
+    {
+      "file": "skills/cite-from-pdfs/scripts/_common.py",
+      "sha256": "6E2FBA50EDF7F9F621D9A3113CBD3864FCE9298A4811D08BD15349EE6D101D03"
+    },
+    {
+      "file": "skills/cite-from-pdfs/scripts/apply_citations.py",
+      "sha256": "A4F650DA7F1D4BD4E5963D17CF28E1BC9DD7FB547A0BE834D68E02F08F6860D0"
+    },
+    {
+      "file": "skills/cite-from-pdfs/scripts/doctor.py",
+      "sha256": "9F270C980F668E7B0E25F708B0ABE06A6AC81CC7CB32F5D193EEDCB2AF4E4EE6"
+    },
+    {
+      "file": "skills/cite-from-pdfs/scripts/index_pdf_folder.py",
+      "sha256": "67BD93A5176AFA0103936EB67C04503A9C28B54C45B6CF67E45348F27AA7877E"
+    },
+    {
+      "file": "skills/cite-from-pdfs/scripts/inject_placeholders.py",
+      "sha256": "500823F984D2EAD1EBA553D2E8A452C5EC16C9F50AD2C2EEFC2C71E4FCACAF79"
+    },
+    {
+      "file": "skills/cite-from-pdfs/scripts/placement_evidence.py",
+      "sha256": "D26029E5E4424041B653FB5E209C79795713A4F79FD97B94B2D28AB3365B2D91"
+    },
+    {
+      "file": "skills/cite-from-pdfs/scripts/preview_import.py",
+      "sha256": "349359748F2E49BE22A6DCB598F5A485F33A6458C90A1FDBE54D4C56D0AF0B54"
+    },
+    {
+      "file": "skills/cite-from-pdfs/scripts/reference_identity.py",
+      "sha256": "DAC848326CA1FAD04E2474421AEE8FBEB8CBC24EFE99FF7E9A648BEE95756E8C"
+    },
+    {
+      "file": "skills/cite-from-pdfs/scripts/sync_to_endnote.py",
+      "sha256": "0270C309542381FDB0D13B5471FB0DC2D68E2931E5B4AC6879B944B17CBF549F"
+    },
+    {
+      "file": "skills/endnote-cwyw/scripts/audit_cwyw_docx.py",
+      "sha256": "A6129217D1879A8CD07961A08C8063143FE6CC1D05CB9F5C86A7AB04DE932D25"
+    },
+    {
+      "file": "skills/endnote-cwyw/scripts/audit_handoff.py",
+      "sha256": "643B896D0B5C492EC24C901B8045C50D8EF2793A6817B924F1CAEB3EB9B869CE"
+    },
+    {
+      "file": "skills/endnote-cwyw/scripts/bibliography_batch.py",
+      "sha256": "654566AD42A2ABF6812410A29D6233156C42D838D121AD8EAD572C05C680E9E1"
+    },
+    {
+      "file": "skills/endnote-cwyw/scripts/endnote_window.py",
+      "sha256": "DC91FC674C820AE9D708FC3DBCC7F1C5F6824FE3DFB0F6262F2E285E5916C98A"
+    },
+    {
+      "file": "skills/endnote-cwyw/scripts/format_cwyw.py",
+      "sha256": "D26EF8F7857FAFA6E572437F89F0FA948AFF2C0CA6C75EDABD73D80DD316D0F6"
+    },
+    {
+      "file": "skills/endnote-cwyw/scripts/inspect_endnote_snapshot.py",
+      "sha256": "40B9AD6209A4B1F0DA5989D13557A4CC5AC01F25972D9F692444D16F05AC6DDE"
+    },
+    {
+      "file": "skills/endnote-cwyw/scripts/library_registry.py",
+      "sha256": "3C36156ED179DE44AAE8171184E6E0C417AFE69D06C5386F7B611246628C4779"
+    },
+    {
+      "file": "skills/endnote-cwyw/scripts/rebind_cwyw.py",
+      "sha256": "FC8AAABDAC3E285211DDAFD05507C871B62000CC87208B499553CED309C4030E"
+    }
+  ]
+}

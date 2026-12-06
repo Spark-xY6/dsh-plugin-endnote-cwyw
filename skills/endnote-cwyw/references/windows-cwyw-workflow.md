@@ -1,6 +1,6 @@
 # Windows EndNote CWYW: Proven Path and Failure Notes
 
-When the model cannot reliably use the desktop, follow [manual handoff and resumption](manual-handoff.md). Give the exact library/document paths, necessary clicks, visible stop condition and next assistant action. The automated formatter requires EndNote closed before it opens the candidate itself; only a still-valid current attempt should be left open for inspection. User-saved output is audited separately, not substituted for a successful native automation receipt.
+When the model cannot reliably use the desktop, follow [manual handoff and resumption](manual-handoff.md). Give the exact library/document paths, necessary clicks, visible stop condition and next assistant action. The automated formatter requires EndNote closed before it opens the candidate itself. A still-valid current attempt may remain open for inspection; a manual Word refresh must keep the matching library open through refresh and save. Audit saved record associations even when the displayed citation numbers look correct. User-saved output is audited separately, not substituted for a successful native automation receipt.
 
 ## Contents
 
