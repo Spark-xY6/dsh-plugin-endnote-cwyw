@@ -1,14 +1,43 @@
-# Persistent maintenance validation
+# 0.5.0 长期维护与批量书目实测
 
-Local candidate 0.5.0, 2026-12-06. These results do not imply a GitHub publication or native Office acceptance for this version.
+2026-12-06，Windows / conda base。固定索引已经能在下一次维护时复用；本次进一步核对了 5 组疑似重复，其中 3 组确认应保留为不同出版记录，2 组因附件缺失继续待核对。没有修改主库或已登记的 3 份 Word 稿。
 
-- Independent exact-source audit: no unresolved CRITICAL/HIGH for isolated synthetic tests and closed-library read-only indexing.
-- Final Python regression suite: 135 tests passed in 10.580 seconds in conda base (Python 3.13); includes cited-ID retention, highest uncited ID, conflicting versions, persistent cache/ID migration, partial-index failure preservation, missing-reference repair preparation, source receipts and complete 35-page card extraction. Batch tests cover author order, full abstracts, canonical metadata merging, conflict blocking, XML Unicode, provider-risk preservation and a mocked native bridge.
-- DSH provider tests: 2 passed; both packaged skills mount, load and unload.
-- Private real-library smoke: repeated closed-library indexing reused the record snapshot and all three registered document scans. Repeated search reused its persistent FTS rows. No library or Word file was edited.
-- Native import, Word formatting, reopening, refresh/reinsertion and visual QA: UNVERIFIED for this candidate. Existing native routes were retained; historical results in `evaluation.md` retain their original version.
-- Full-text extraction/page-quote tests are synthetic. They prove coverage mechanics, not scientific interpretation. Existing libraries are not claimed to have all their papers read or all their cards authored by this maintenance update.
-- Live bibliographic example: PMID 43104015 was resolved separately by PMID, DOI and exact title; 3 inputs became 1 canonical record. Its DOI, title, ordered 20-author list, year, journal, volume/issue/pages and abstract matched the user-supplied NBIB after PubMed XML Unicode enrichment. The official MEDLINE text transliterated two author accents; it is preserved separately and is not claimed byte-identical to the supplied NBIB. RIS/ENW retain the XML Unicode names.
-- Repeating the same three inputs in offline mode succeeded entirely from cache (10 cache accesses, no network). Read-only import planning proposed one new work. No native import or master publication was executed.
+## 固定库与待核对项
 
-The optional qualify profile was transcribed from the actual 2026-05-07 checklist and its rendered source; its Word typography rules remain an opt-in audit/final-edit workflow rather than a claim of universal automatic formatting.
+![本次固定库同步与待核对项核验](images/maintenance-showcase.png)
+
+**核心结论：已核实的不同出版记录可以持续保留核对依据。** 图中 1,020 是真实库活跃题录数，3/3 是重复同步复用的已登记稿件扫描数，0 是该保护范围内的引文身份问题数。它们不是已阅读论文数，也不代表所有历史稿件都已经登记。
+
+| 原待核对组 | 原始依据 | 处理 |
+| --- | --- | --- |
+| Autism spectrum disorder | [2018 Lancet](https://pubmed.ncbi.nlm.nih.gov/30078460/) 与 [2020 Nature Reviews Disease Primers](https://pubmed.ncbi.nlm.nih.gov/31949163/)，不同 DOI、期刊、年份 | 两篇不同综述，均保留 |
+| Multiple SARS-CoV-2 variants escape neutralization… | [原文](https://pubmed.ncbi.nlm.nih.gov/33743213/) 与 [Published Erratum](https://pubmed.ncbi.nlm.nih.gov/33930298/)，PubMed 提供相互对应的勘误关系 | 原文、勘误均保留 |
+| Cancer incidence and mortality in China, 2022 | [中文出版记录](https://pubmed.ncbi.nlm.nih.gov/38468501/) 与 [英文出版记录](https://pubmed.ncbi.nlm.nih.gov/39036382/)，不同 DOI、期刊和语言 | 两条出版记录均保留；不当作独立统计证据重复计数 |
+| 两组内部笔记 | 四个库内附件均不存在；各找到一份外部原文件；另查两个历史 ZIP 未找到缺失附件 | 不能凭同名认定字节相同，保留四条记录待恢复后比较 |
+
+3 组结论以 `record-review` 保存，绑定库身份、每条题录的完整摘要值和实际查看的 PubMed 证据。重复同步保留结论；题录变化后自动失效并重新核对。此入口只把“经核实不同”的题录从待核对列表中分出，不允许删除，也不改变批量导入器自身的身份匹配规则。
+
+当前拟删除 0 条；主库和 3 份保护稿的 SHA-256 与已登记输入一致。已撰写的全文内容卡片仍为 0，卡片功能与“所有论文已经读过”是两件事。
+
+## 只有名单时，先准备可导入书目
+
+![同一篇公开文献的三种输入与离线缓存](images/batch-showcase.png)
+
+**核心结论：获取 EndNote 可导入的书目不要求先下载全文。** 本例分别输入 PMID 43104015、DOI 10.1038/s41556-026-02131-3 和完整题名，3 个输入全部解析，归为 1 篇论文。不能据此声称已经测试了三篇不同论文。
+
+- 20 位作者及其顺序、完整摘要和题录字段，与用户提供的 NBIB 核对；输出为官方 MEDLINE/NBIB 与可导入的 ENW/RIS。
+- 原始 MEDLINE 把 Wüthrich、Duré 转写为 Wuthrich、Dure；保留该原始响应，同时用 PubMed XML 恢复标准化 ENW/RIS 中的字符。没有宣称原始网络 NBIB 与用户文件逐字节相同。
+- 离线重复运行：10 次缓存访问，0 次网络请求。导入计划为新增 1 条，尚未执行 EndNote 原生导入或主库发布。
+- 不在 PubMed 的文献可以尝试 Crossref 题录及 RIS/ENW；身份不确定时保留待核对，不把近似题目自动当成同一论文。
+
+## 自动测试与边界
+
+当前版本通过 139 项 Python 回归测试（11.592 秒）和 2 项 DSH 包测试。独立 verifier 审核无未解决 CRITICAL/HIGH；审核发现的“空核对结论可被字符串化”问题已修复并加入反例。
+
+新增测试覆盖：结论持续保留且源稿/源库不变、重复写入不新增记录、题录修改后重新待核对、等价记录不可被假审阅隐藏、不同库和错误证据被拒绝。原有测试继续覆盖被引 ID 优先、未引最大 ID、去重历史、修复准备、完整 35 页提取及作者/摘要/Unicode。全文卡片测试使用合成材料，仅证明处理机制。
+
+新版原生导入、Word 格式化、重开、删引刷新、重插与原生视觉检查均为 **UNVERIFIED**。历史真机图片在 README 与 evaluation 中保留版本归属。这里两张新图是本次真实运行回执的报告页面截图，未伪装成 EndNote/Word 窗口；没有测量真人节时或普遍优于其他工具。
+
+可选 qualify 规范默认在修订阶段暂不优化显示。内容卡片要求有全文时读完整全文；缺少全文才允许明确标注的题目/摘要卡片。接口优先采用只读快照、OOXML、Word COM 和已核实的原生接口，computer-use 保留为必要时的备用。
+
+原始材料包含个人库路径与稿件信息，因此公开的 [maintenance-evidence.json](maintenance-evidence.json) 只保留统计结果、公开文献身份、测试计数和输入回执摘要。两个截图由这些真实回执生成；私人库 ID、稿件路径和内部笔记文件名不公开。

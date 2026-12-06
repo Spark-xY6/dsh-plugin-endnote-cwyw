@@ -1,0 +1,66 @@
+{
+  "schema": "endnote-public-validation/1",
+  "date": "2026-12-06",
+  "version": "0.5.0",
+  "tests": {
+    "python": 139,
+    "seconds": 11.592,
+    "dsh": 2
+  },
+  "library": {
+    "active": 1020,
+    "protected_documents": 3,
+    "reused_documents": 3,
+    "snapshot_reused": true,
+    "reviewed_distinct": 3,
+    "unresolved": 2,
+    "missing_linked_files": 4,
+    "proposed_removals": 0,
+    "citation_problems": 0,
+    "source_hashes_unchanged": true,
+    "authored_cards": 0
+  },
+  "batch": {
+    "requested": 3,
+    "resolved": 3,
+    "canonical": 1,
+    "pmid": "43104015",
+    "doi": "10.1038/s41556-026-02131-3",
+    "title": "Tissue-wide single-cell CRISPR screening for microproteins unveils hidden layers of ribosomal complexity.",
+    "authors": 20,
+    "offline_cache_accesses": 10,
+    "offline_network_requests": 0,
+    "fulltext_downloaded": false,
+    "native_import": "UNVERIFIED"
+  },
+  "primary_pairs": [
+    {
+      "pmids": [
+        "30078460",
+        "31949163"
+      ],
+      "conclusion": "同名但不同论文：2018 Lancet 综述与 2020 Nature Reviews Disease Primers 综述。两条均保留。"
+    },
+    {
+      "pmids": [
+        "33743213",
+        "33930298"
+      ],
+      "conclusion": "原文与已发表勘误，PubMed 有相互对应的 ErratumIn / ErratumFor 关系。两条均保留。"
+    },
+    {
+      "pmids": [
+        "38468501",
+        "39036382"
+      ],
+      "conclusion": "不同期刊和语言的单独出版记录。可涉及相同统计资料，不作为相互独立的生物学证据；两条均保留。"
+    }
+  ],
+  "native_word": "UNVERIFIED",
+  "evidence_files": {
+    "batch_manifest": "149f03f053b2cab233b36023b318979f379f673b4d7ebdbea9d4d73016823d58",
+    "offline_manifest": "fd4a5c060dd2788988ea9183614e5caf38d4e49ad2871daebe47f78d651372f3",
+    "repeat_sync": "986091659ef7c16e27c207178c7f66684c0df40f37b26c05397a2b39ab529a45",
+    "python_log": "73f773f68d52ea70ade47ade927d31504be48771375634afa97cf3cace5928e1"
+  }
+}

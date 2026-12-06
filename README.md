@@ -8,6 +8,18 @@
 
 同一项目可以长期使用同一个库和索引。以后回来找文献，先搜索已有的全文、内容卡片和引用历史；维护时优先保留 Word 真正引用的记录，未引用的重复项保留最大 ID。经过核验的去重对应关系会留存，旧稿缺少记录时可追查并在副本上修复。
 
+## 0.5.0：让下一次维护能接着上一次继续
+
+固定主库、增量索引、全文内容卡片和去重历史一起保存。确认不同的同名论文也会留下核对依据；记录变化后自动重新检查。给出 DOI、PMID 或题目名单时，可先获取 EndNote 能导入的书目，再按需要寻找全文。
+
+![本次真实库同步与五组待核对项的检查结果](docs/images/maintenance-showcase.png)
+
+本次真实库有 1,020 条活跃记录，重复同步复用了全部 3 份已登记稿件的扫描。5 组待核对项中，3 组经 PubMed 确认为不同出版记录并保存结论；另 2 组因 4 个库内附件缺失继续保留。拟删除 0 条。**图为本次运行回执报告截图。**
+
+![以 PMID、DOI 和题名准备同一篇文献书目的实测](docs/images/batch-showcase.png)
+
+同一篇公开论文的 3 种输入得到 1 条标准化书目，保留 20 位作者及顺序；离线重跑全部使用缓存。原始 NBIB 与 XML 补充后的 RIS/ENW 分别保留。这次没有下载全文或执行原生导入。[完整实测说明](docs/maintenance-validation.md) · [机器可读结果](docs/maintenance-evidence.json)
+
 - [长期维护与去重](skills/endnote-cwyw/references/persistent-library.md)：固定路径、增量复用、文稿保护、去重收据和失效引文修复。
 - [全文内容卡片](skills/endnote-cwyw/references/knowledge-cards.md)：有全文就读全文，保存论点、方法、限制和页码；没有全文才使用明确标注的题目/摘要。
 - [名单批量入库](skills/endnote-cwyw/references/batch-bibliography.md)：题目、DOI、PMID 或 NBIB 转成可导入书目，先去重再加入候选库；全文下载权限不会成为书目入库的前提。
@@ -25,7 +37,7 @@
 
 图中数字来自历史隔离案例，不是当前版本的重新验收。各项证据的版本和范围见[验收记录](docs/evaluation.md)。
 
-## 这次更新重点
+## 引文核验与历史原生证据
 
 静态审计会解析内嵌记录，拒绝空元数据；给出冻结数据库快照时，核对库 ID、活跃记录及论文身份。提供原始 DOCX 时，媒体新增、丢失或字节变化会影响保护检查，而不只是出现在差异列表里。允许修改的包成员可逐项声明。
 
@@ -33,7 +45,7 @@
 
 ## 怎么用
 
-原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。当前源码为 0.5.0 候选版，尚未声明已公开发布；正式版本以[仓库发布页](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases)为准。先将实际取得的本地候选包或正式包放到当前目录：
+原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。当前源码版本为 0.5.0，可在仓库根目录运行 `npm pack` 生成本地安装包；单独发布的下载包以[仓库发布页](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases)为准。安装实际生成或下载的包：
 
 ```powershell
 dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.5.0.tgz').Path
@@ -47,6 +59,7 @@ dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.5.0.tgz'
 | 先看补引方案 | “先列出目标句、PDF 页码摘录、复用和新增记录，再按已授权范围完成。” |
 | 寄出前检查 | “检查这份 Word 与配套库是否对应，列出缺失附件，并与我提供的源 PDF 比较。把静态检查和实际 Word 测试分开报告。” |
 | 固定主库项目 | “按项目配置检查候选库，保护指定稿件的已引记录和分组；保留主库原路径，先给检查结果。” |
+| 接着维护已有库 | “先读取这个项目已有的索引、内容卡片和核对结论，只更新变化；有全文的论文必须基于全文建立内容卡片。” |
 | 名单批量入库 | “把这批 DOI/题目全部加入固定 EndNote 库；先获取 NBIB 或 RIS/ENW，核对身份和重复项，暂时没有全文的也先完成书目入库。” |
 | 静态引用转活域 | “核对每条参考文献，在副本上将静态编号转换为官方 EndNote CWYW 引文。” |
 

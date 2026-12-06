@@ -8,6 +8,16 @@ Handoff checks distinguish citation identity, available attachments, independent
 
 Keep one permanent project library and reusable local index. [Maintenance](skills/endnote-cwyw/references/persistent-library.md) protects actually cited IDs, otherwise selects the largest duplicate ID, retains verified replacement history and prepares missing-citation repairs. [Knowledge cards](skills/endnote-cwyw/references/knowledge-cards.md) use complete available full text; title/abstract cards are explicitly labelled fallbacks. Persistent local FTS5 search reuses unchanged rows. The optional [qualify profile](skills/endnote-cwyw/references/qualify-citations.md) asks once and defaults to postponing display-only polishing until the final version. The [interface map](skills/endnote-cwyw/references/interface-map.md) separates verified automation from UI fallback.
 
+## 0.5.0: resume the next maintenance session
+
+![Measured persistent indexing and review findings](docs/images/maintenance-showcase.png)
+
+A real library with 1,020 active records reused its snapshot and all three registered manuscript scans on repeated sync. Primary-source checks resolved three of five review pairs as distinct publications; two pairs remain unresolved because four linked attachments are missing. No records were proposed for deletion. Checked decisions persist and become stale when records change. This image is a screenshot of the actual run-receipt report, not a native Word screenshot.
+
+![Measured PMID, DOI and title metadata collection](docs/images/batch-showcase.png)
+
+Three representations of one public paper produced one canonical record with 20 ordered authors. An offline repeat used ten cache accesses and no network. Raw NBIB and Unicode-enriched RIS/ENW are retained separately. No full text was downloaded and no native import was performed. [Validation details](docs/maintenance-validation.md) · [Machine-readable results](docs/maintenance-evidence.json)
+
 ## What it does
 
 - **Add an explicitly requested reference list without needing PDFs.** [Batch metadata import](skills/endnote-cwyw/references/batch-bibliography.md) resolves titles, DOIs, PMIDs or supplied NBIB, preserves original PubMed records, exports RIS/ENW, and deduplicates before importing missing works into a separate candidate library. Cached metadata and receipts persist across sessions.
@@ -29,7 +39,7 @@ Reports separate structure, identity, media preservation, native formatting, reo
 
 ## Use it
 
-Native import and formatting require Windows Microsoft Word, EndNote Desktop and a compatible Python environment. This source is a 0.5.0 candidate and does not claim a public release. Use the actual locally built candidate or a version available on the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases):
+Native import and formatting require Windows Microsoft Word, EndNote Desktop and a compatible Python environment. The source version is 0.5.0; run `npm pack` in the repository root to build a local package. Separately published downloads are listed on the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases). Install the package actually built or downloaded:
 
 ```powershell
 dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.5.0.tgz').Path
