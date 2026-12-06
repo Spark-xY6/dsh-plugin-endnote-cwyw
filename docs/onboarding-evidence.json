@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-06",
+  "version": "0.6.0",
+  "scope": "bounded library-path discovery and agent first-use guidance",
+  "python_tests": 158,
+  "new_discovery_tests": 19,
+  "dsh_tests": 2,
+  "public_fixture": "ManualHandoff",
+  "initial": {
+    "status": "CHOICE_REQUIRED",
+    "entries_visited": 3,
+    "selected_new_master": false,
+    "candidates": 1
+  },
+  "registered_return": {
+    "status": "REGISTERED_PATHS_PRESENT",
+    "entries_visited": 0,
+    "candidates": 1
+  },
+  "real_windows_junction": {
+    "scope_scan": "SEARCH_INCOMPLETE",
+    "exit_codes": [
+      1,
+      1
+    ],
+    "ancestor_root": "SEARCH_INCOMPLETE",
+    "followed": false
+  },
+  "source_files_unchanged": 8,
+  "original_business_scripts_unchanged": 17,
+  "new_helper_sha256": "8C2CCB245E9E167AC217DF9ADFD5230D736A4316E5E09A98FC16A1A9B4CC9570",
+  "test_sha256": "AE531DD5259A29E55E646DC3480AD6FD993B76FEA5A404038A5023FCB5F626DE",
+  "verifier": {
+    "status": "PASS",
+    "critical": 0,
+    "unresolved_medium": 0,
+    "unresolved_high": 0
+  },
+  "initial_failure": "Windows subprocess encoding mismatch; fixed UTF-8 stdout/stderr, all 158 rerun passed",
+  "not_tested": [
+    "real first-time-user usability or abandonment rate",
+    "cloud hydration",
+    "native Word/EndNote rerun in 0.6.0",
+    "private master library discovery"
+  ]
+}

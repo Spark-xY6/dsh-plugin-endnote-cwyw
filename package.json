@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-endnote-cwyw",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Maintain a permanent EndNote library, import bibliographic lists without PDFs, reuse full-text cards and preserve cited IDs with genuine editable Word citations.",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw.git" },

@@ -8,7 +8,15 @@ Handoff checks distinguish citation identity, available attachments, independent
 
 Keep one permanent project library and reusable local index. [Maintenance](skills/endnote-cwyw/references/persistent-library.md) protects actually cited IDs, otherwise selects the largest duplicate ID, retains verified replacement history and prepares missing-citation repairs. [Knowledge cards](skills/endnote-cwyw/references/knowledge-cards.md) use complete available full text; title/abstract cards are explicitly labelled fallbacks. Persistent local FTS5 search reuses unchanged rows. The optional [qualify profile](skills/endnote-cwyw/references/qualify-citations.md) asks once and defaults to postponing display-only polishing until the final version. The [interface map](skills/endnote-cwyw/references/interface-map.md) separates verified automation from UI fallback.
 
-## 0.5.0: resume the next maintenance session
+## Start even when you do not know where the library is
+
+Say: “Help maintain this manuscript's references. I do not know where my EndNote library is or how to open it.” The assistant first reuses an existing project registration, then searches bounded relevant folders if needed and offers recognizable choices. The `.enl` is the file to open; `.Data` is its companion folder. You do not need to locate the database or write a configuration yourself.
+
+A verified permanent library is reused on return. Multiple copies require a meaningful choice, rather than a guess based on date or size. Manual steps use real paths, one stage at a time, followed by result checks. The read-only discovery helper and [first-use guide](skills/endnote-cwyw/references/first-use.md) do not choose a new master, create an empty library or move files automatically.
+
+Version 0.6.0 passed 158 Python tests (19 new discovery cases) and two plugin-loading tests. A public sample yielded one candidate; a registered return visited zero directory entries. All eight source files remained unchanged, and real Windows junctions were skipped. No first-time-user or abandonment-rate study was performed. [Validation](docs/onboarding-validation.md) · [Evidence](docs/onboarding-evidence.json)
+
+## Existing 0.5.0 evidence: resume the next maintenance session
 
 ![Measured persistent indexing and review findings](docs/images/maintenance-showcase.png)
 
