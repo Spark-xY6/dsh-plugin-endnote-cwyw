@@ -1,10 +1,17 @@
-# EndNote 引文与跨库交接助手 (`dsh-plugin-endnote-cwyw`)
+# EndNote 文献库与论文引文助手 (`dsh-plugin-endnote-cwyw`)
 
 [English](README.en.md) · [完整流程](skills/cite-from-pdfs/references/workflow-and-troubleshooting.md) · [验收记录](docs/evaluation.md)
 
 合作者发来带 EndNote 活引文的 Word 稿，但你们的文献库编号不同；或者稿件需要根据本地 PDF 补引文。这个插件会先核对论文身份和原页依据，再在独立副本上生成可继续编辑的 Word 与配套 `.enl + .Data`。
 
 交接检查会分别说明：引文是否对应目标库中的论文、哪些 PDF 确实存在、哪些附件有独立源文件作依据，以及哪些 Word 操作实际测试过。源稿、源库和源 PDF 保持不变。
+
+同一项目可以长期使用同一个库和索引。以后回来找文献，先搜索已有的全文、内容卡片和引用历史；维护时优先保留 Word 真正引用的记录，未引用的重复项保留最大 ID。经过核验的去重对应关系会留存，旧稿缺少记录时可追查并在副本上修复。
+
+- [长期维护与去重](skills/endnote-cwyw/references/persistent-library.md)：固定路径、增量复用、文稿保护、去重收据和失效引文修复。
+- [全文内容卡片](skills/endnote-cwyw/references/knowledge-cards.md)：有全文就读全文，保存论点、方法、限制和页码；没有全文才使用明确标注的题目/摘要。
+- [可选 qualify 引文规范](skills/endnote-cwyw/references/qualify-citations.md)：修订中默认暂不优化显示格式，首次询问后保存选择，终稿再处理会被 EndNote 更新覆盖的调整。
+- [接口与备用操作](skills/endnote-cwyw/references/interface-map.md)：优先复用数据库快照、OOXML、Word COM 和现有原生接口；computer-use 用于必要的界面步骤。
 
 ## 能帮你做什么
 
@@ -28,7 +35,7 @@
 原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。安装包版本以[仓库发布页](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases)为准；先将实际下载的包放到当前目录：
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.4.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.5.0.tgz').Path
 ```
 
 把稿件、PDF 文件夹和 `.enl` 路径发给 AI 即可。进行原生库操作前，先正常保存并关闭 EndNote；只读文件检查不要求启动 Office。

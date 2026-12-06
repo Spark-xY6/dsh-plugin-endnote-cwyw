@@ -114,6 +114,11 @@ def apply(args, work, stage):
     signature = (sha256_file(source_enl), sha256_file(frozen))
     library_id = read_library_id(frozen)
     preferred = {row["original_id"] for row in existing if row["library_ids"] == [library_id]}
+    project_hashes = {}
+    if getattr(args, "project_config", None):
+        from library_registry import project_protection
+        historical_ids, project_hashes = project_protection(args.project_config, source_enl)
+        preferred.update(historical_ids)
     source_index = read_endnote_active_records(frozen)
     index = RecordIndex(source_index)
     for row in existing:
@@ -163,6 +168,7 @@ def apply(args, work, stage):
         "require_superscript": require_superscript, "positions": expected_positions,
         "rebound_existing_citations": rebinding, "candidate_pdf_hashes": candidate_pdf_hashes,
         "verified_pages": verified_pages,
+        "project_protected_hashes": project_hashes,
         "before_format": before_format.name, "before_format_sha256": sha256_file(before_format),
         "resolved_sha256": sha256_file(work / "resolved.json"),
         "format_command": command,
@@ -182,6 +188,8 @@ def verify_record_table(before, after):
 
 
 def finalize(work, ready):
+    if any(sha256_file(Path(path)) != expected for path, expected in ready.get("project_protected_hashes", {}).items()):
+        raise RuntimeError("Protected project document/config changed after preparation")
     require_closed_endnote()
     stage = check_work_path(Path(ready["stage"]))
     destination = check_work_path(Path(ready["destination"]))
@@ -279,6 +287,7 @@ def main():
     _configure_utf8_streams()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--enl", type=Path)
+    parser.add_argument("--project-config", type=Path)
     parser.add_argument("--docx", type=Path)
     parser.add_argument("--catalog", type=Path)
     parser.add_argument("--plan", type=Path)

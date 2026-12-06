@@ -6,6 +6,8 @@ Continue a collaborator's live-cited Word manuscript when your EndNote library u
 
 Handoff checks distinguish citation identity, available attachments, independently supplied source PDFs, and Word operations actually tested. Source documents, libraries and PDFs remain unchanged.
 
+Keep one permanent project library and reusable local index. [Maintenance](skills/endnote-cwyw/references/persistent-library.md) protects actually cited IDs, otherwise selects the largest duplicate ID, retains verified replacement history and prepares missing-citation repairs. [Knowledge cards](skills/endnote-cwyw/references/knowledge-cards.md) use complete available full text; title/abstract cards are explicitly labelled fallbacks. Persistent local FTS5 search reuses unchanged rows. The optional [qualify profile](skills/endnote-cwyw/references/qualify-citations.md) asks once and defaults to postponing display-only polishing until the final version. The [interface map](skills/endnote-cwyw/references/interface-map.md) separates verified automation from UI fallback.
+
 ## What it does
 
 - **Reconcile citations across libraries.** The same `#60` may identify different papers. Match DOI, PMID and title/author/year metadata, then rebind verified citations through the official EndNote CWYW add-in.
@@ -28,7 +30,7 @@ Reports separate structure, identity, media preservation, native formatting, reo
 Native import and formatting require Windows Microsoft Word, EndNote Desktop and a compatible Python environment. Use the actual package downloaded from the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases):
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.4.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.5.0.tgz').Path
 ```
 
 Give your assistant the manuscript, PDF folder and `.enl` path. Save and close EndNote normally before native library operations. Read-only file checks do not launch Office.

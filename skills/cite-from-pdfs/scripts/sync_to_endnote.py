@@ -433,7 +433,7 @@ def run_endnote_import(enl_path: Path, enw_path: Path, timeout: float = 40.0) ->
             "cleanly_closed": closed}
 
 
-def plan_import(items, records, preferred=()):
+def plan_import(items, records, preferred=(), library_id=None):
     catalog_ids = [item["pdf_id"] for item in items]
     if len(set(catalog_ids)) != len(catalog_ids):
         raise ValueError("Repeated selection identifier")
@@ -457,7 +457,13 @@ def plan_import(items, records, preferred=()):
         pdf_id = item["pdf_id"]
         if item.get("identity_review") or item.get("is_retracted"):
             raise IdentityReview(f"{pdf_id}: {item.get('identity_review') or 'retraction flagged'}")
-        rid = record_index.match(item, preferred)
+        original = item.get("original_id")
+        if library_id and item.get("library_ids") == [library_id] and original in records:
+            if compare(Identity.from_record(item), Identity.from_record(records[original])) not in {"doi", "pmid", "title_author_year", "title_variant"}:
+                raise IdentityReview(f"{pdf_id}: cited record identity changed")
+            rid = original
+        else:
+            rid = record_index.match(item, preferred)
         if rid is not None:
             add_member(("existing", rid), item)
             resolved[pdf_id] = rid
@@ -488,7 +494,7 @@ def sync_candidate(source, candidate_dir, items, work_dir, preferred=(), expecte
     old_pdf_hashes = tree_hashes(source.with_suffix(".Data") / "PDF")
     library_id = read_library_id(before)
     records = read_endnote_active_records(before)
-    resolved, pending, aliases = plan_import(items, records, preferred)
+    resolved, pending, aliases = plan_import(items, records, preferred, library_id)
     signature = (sha256_file(source), sha256_file(before))
     if expected_signature is not None and expected_signature != signature:
         raise RuntimeError("EndNote source changed during citation planning")

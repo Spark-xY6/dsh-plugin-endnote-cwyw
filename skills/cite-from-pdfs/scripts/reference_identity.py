@@ -130,5 +130,8 @@ class RecordIndex:
                 if compare(record, other) not in {"doi", "pmid", "title_author_year", "title_variant"}:
                     raise IdentityReview(f"Non-equivalent candidate IDs: {[rid for rid, _, _ in matches]}")
         preferred = set(preferred)
-        rank = {"doi": 0, "pmid": 1, "title_author_year": 2, "title_variant": 3}
-        return min(matches, key=lambda match: (match[0] not in preferred, rank[match[2]], match[0]))[0]
+        candidates = [match for match in matches if match[0] in preferred] or matches
+        # 真正等价的库记录先保留已引版本；未引用时选最大数值 ID。
+        if all(isinstance(match[0], int) for match in candidates):
+            return max(match[0] for match in candidates)
+        return candidates[0][0]

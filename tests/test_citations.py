@@ -305,8 +305,9 @@ class CitationTests(unittest.TestCase):
         parser = index_pdf_folder.build_parser()
         args = parser.parse_args(["index", "--pdf-dir", str(pdf_dir), "--work-dir", str(self.root / "idxwork"), "--output", str(catalog)])
         with redirect_stdout(io.StringIO()):
-            self.assertEqual(index_pdf_folder.cmd_index(args), 0)
+            self.assertEqual(index_pdf_folder.cmd_index(args), 1)
         cat_data = json.loads(catalog.read_text(encoding="utf-8"))
+        self.assertEqual(cat_data["status"], "REVIEW")
         self.assertEqual(cat_data["skipped_pdf_count"], 1)
         self.assertEqual(cat_data["max_pages"], 30)
         by_name = {Path(i["pdf_path"]).name: i for i in cat_data["items"]}

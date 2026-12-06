@@ -664,6 +664,35 @@ def corroborates_pdf(parsed, record):
 
 
 def cmd_index(args: argparse.Namespace) -> int:
+    config_path = getattr(args, "project_config", None)
+    if config_path:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "endnote-cwyw" / "scripts"))
+        from library_registry import load_config, read_state, assert_fresh
+        config = load_config(config_path)
+        state = read_state(config)
+        assert_fresh(config, state)
+        args.preferred_ids = {row["original_id"] for doc in state["documents"].values() for row in doc["citations"]
+                              if row["library_ids"] == [state["library"]["library_id"]]}
+        args.enl = Path(config["canonical_enl"])
+        configured_pdf = Path(config.get("pdf_dir") or args.enl.with_suffix(".Data") / "PDF")
+        args.pdf_dir = (Path(config["_path"]).parent / configured_pdf).resolve()
+        args.work_dir = Path(config["index_dir"]) / "pdf-index"
+        args.output = args.work_dir / "catalog.json"
+        args.overwrite = True
+    if not all([args.pdf_dir, args.work_dir, args.output]):
+        raise ValueError("Supply --project-config or --pdf-dir, --work-dir and --output")
+    work = check_work_path(args.work_dir)
+    work.mkdir(parents=True, exist_ok=True)
+    lock = work / "writer.lock"
+    with lock.open("x", encoding="utf-8") as handle:
+        handle.write("indexing")
+    try:
+        return _cmd_index(args)
+    finally:
+        lock.unlink()
+
+
+def _cmd_index(args: argparse.Namespace) -> int:
     pdf_dir = args.pdf_dir.resolve()
     work_dir = check_work_path(args.work_dir)
     output_path = check_work_path(args.output, ".json")
@@ -692,20 +721,37 @@ def cmd_index(args: argparse.Namespace) -> int:
     record_index = RecordIndex(records)
 
     cache_path = work_dir / "pdf_parse_cache.json"
-    if output_path == cache_path.resolve() or output_path.is_relative_to(pdf_dir):
+    identity_path = work_dir / "pdf_identity_map.json"
+    alias_path = work_dir / "pdf_id_aliases.json"
+    if output_path in {cache_path.resolve(), identity_path.resolve(), alias_path.resolve()} or output_path.is_relative_to(pdf_dir):
         raise ValueError("Place the output catalog outside the PDF directory and cache path")
     cache: dict[str, dict[str, object]] = {}
     if cache_path.is_file():
         cache = json.loads(cache_path.read_text(encoding="utf-8"))
 
-    pdf_files = sorted(pdf_dir.rglob("*.pdf"), key=lambda p: p.relative_to(pdf_dir).as_posix())
+    identities = json.loads(identity_path.read_text(encoding="utf-8")) if identity_path.exists() else {}
+    aliases = json.loads(alias_path.read_text(encoding="utf-8")) if alias_path.exists() else {}
+    if output_path.exists():
+        previous = json.loads(output_path.read_text(encoding="utf-8"))
+        if Path(previous["pdf_dir"]).resolve() != pdf_dir:
+            raise ValueError("Persistent PDF index belongs to another PDF root")
+        for item in previous.get("items", []):
+            sha = item["pdf_sha256"].upper()
+            if sha in identities and identities[sha] != item["pdf_id"]:
+                aliases[item["pdf_id"]] = {"canonical_pdf_id": identities[sha], "pdf_sha256": sha}
+            identities.setdefault(sha, item["pdf_id"])
+    if len(set(identities.values())) != len(identities) or any(not re.fullmatch(r"P\d+", value) for value in identities.values()):
+        raise ValueError("Invalid persistent PDF identity map")
+    next_id = max((int(value[1:]) for value in list(identities.values()) + list(aliases)), default=0) + 1
+    pdf_files = sorted((p for p in pdf_dir.rglob("*") if p.is_file() and p.suffix.lower() == ".pdf"), key=lambda p: p.relative_to(pdf_dir).as_posix())
     items: list[dict[str, object]] = []
     skipped_pdfs: list[dict[str, str]] = []
     cache_hits = 0
+    duplicate_paths = []
+    seen_hashes = set()
     max_pages = max(1, int(getattr(args, "max_pages", 30)))
 
     for idx, pdf_path in enumerate(pdf_files, start=1):
-        pdf_id = f"P{idx:03d}"
         rel_posix = pdf_path.relative_to(pdf_dir).as_posix()
         stat = pdf_path.stat()
         digest = hashlib.sha256()
@@ -713,7 +759,19 @@ def cmd_index(args: argparse.Namespace) -> int:
             for block in iter(lambda: handle.read(1024 * 1024), b""):
                 digest.update(block)
         sha256 = digest.hexdigest().upper()
-        cache_key = f"v4|p{max_pages}|{rel_posix}|{sha256}"
+        if sha256 not in identities:
+            identities[sha256] = f"P{next_id:03d}"
+            next_id += 1
+        pdf_id = identities[sha256]
+        if sha256 in seen_hashes:
+            duplicate_paths.append({"pdf_id": pdf_id, "relative_path": rel_posix, "pdf_sha256": sha256})
+            continue
+        seen_hashes.add(sha256)
+        cache_key = f"v4|p{max_pages}|{sha256}"
+        legacy_keys = [key for key in cache if key.startswith(f"v4|p{max_pages}|") and key.endswith("|" + sha256)]
+        if cache_key not in cache and legacy_keys:
+            cache[cache_key] = cache[legacy_keys[0]]
+        print(f"[INDEX] {idx}/{len(pdf_files)} PDF files; cached={cache_hits}", file=sys.stderr)
         if cache_key in cache:
             parsed = dict(cache[cache_key])
             parsed["pdf_id"] = pdf_id
@@ -731,7 +789,7 @@ def cmd_index(args: argparse.Namespace) -> int:
 
         identity_review = ""
         try:
-            rid = record_index.match(parsed)
+            rid = record_index.match(parsed, getattr(args, "preferred_ids", ()))
         except IdentityReview as exc:
             rid = None
             identity_review = str(exc)
@@ -797,7 +855,7 @@ def cmd_index(args: argparse.Namespace) -> int:
                 identity_review = "Preprint/arXiv online metadata is not corroborated by this PDF"
             elif enriched:
                 try:
-                    rid = record_index.match({**parsed, **enriched})
+                    rid = record_index.match({**parsed, **enriched}, getattr(args, "preferred_ids", ()))
                     identity_review = ""
                 except IdentityReview as exc:
                     identity_review = str(exc)
@@ -844,9 +902,11 @@ def cmd_index(args: argparse.Namespace) -> int:
             )
 
     write_json_atomic(cache_path, cache, overwrite=True)
+    write_json_atomic(identity_path, identities, overwrite=True)
+    write_json_atomic(alias_path, aliases, overwrite=True)
 
     catalog = {
-        "status": "PASS",
+        "status": "REVIEW" if skipped_pdfs else "PASS",
         "pdf_dir": str(pdf_dir),
         "enl_path": str(args.enl.resolve()) if args.enl else None,
         "library_id": library_id,
@@ -859,9 +919,25 @@ def cmd_index(args: argparse.Namespace) -> int:
         "skipped_pdf_count": len(skipped_pdfs),
         "skipped_pdfs": skipped_pdfs,
         "cache_hits": cache_hits,
+        "discovered_pdf_files": len(pdf_files),
+        "identical_byte_copies": duplicate_paths,
+        "inactive_pdf_ids": sorted(value for sha, value in identities.items() if sha not in seen_hashes),
+        "legacy_pdf_id_aliases": aliases,
+        "coverage": "SEARCH_EXCERPTS_ONLY; use library_registry.py card-source for complete full-text cards",
         "items": items,
     }
-    write_json_atomic(output_path, catalog, overwrite=args.overwrite)
+    if skipped_pdfs and output_path.exists():
+        review_path = output_path.with_name(output_path.stem + f".partial-{uuid4().hex}.json")
+        write_json_atomic(review_path, catalog)
+        catalog["partial_report"] = str(review_path)
+        catalog["previous_catalog_preserved"] = True
+    else:
+        if output_path.exists():
+            old_hash = hashlib.sha256(output_path.read_bytes()).hexdigest()
+            history = work_dir / "catalog-history" / (old_hash + ".json")
+            if not history.exists():
+                write_json_atomic(history, json.loads(output_path.read_text(encoding="utf-8")))
+        write_json_atomic(output_path, catalog, overwrite=args.overwrite)
     summary = {k: v for k, v in catalog.items() if k != "items"}
     summary["items_preview"] = [
         {
@@ -880,7 +956,7 @@ def cmd_index(args: argparse.Namespace) -> int:
         for i in items
     ]
     print(json.dumps(summary, ensure_ascii=False, indent=2))
-    return 0
+    return 1 if skipped_pdfs else 0
 
 
 def cmd_search(args: argparse.Namespace) -> int:
@@ -991,10 +1067,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_idx = sub.add_parser("index", help="Scan PDF folder, align with EndNote snapshot, and enrich metadata.")
-    p_idx.add_argument("--pdf-dir", required=True, type=Path)
+    p_idx.add_argument("--project-config", type=Path, help="Reuse the project's permanent PDF cache and catalog")
+    p_idx.add_argument("--pdf-dir", type=Path)
     p_idx.add_argument("--enl", type=Path)
-    p_idx.add_argument("--work-dir", required=True, type=Path)
-    p_idx.add_argument("--output", required=True, type=Path)
+    p_idx.add_argument("--work-dir", type=Path)
+    p_idx.add_argument("--output", type=Path)
     p_idx.add_argument("--max-pages", type=int, default=30, help="Maximum pages indexed per PDF (default: 30).")
     p_idx.add_argument("--enrich-missing-metadata", action="store_true")
     p_idx.add_argument("--overwrite", action="store_true")

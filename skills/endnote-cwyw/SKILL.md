@@ -1,11 +1,23 @@
 ---
 name: endnote-cwyw
-description: Insert, update, recover, and validate genuine EndNote Cite While You Write (CWYW) citations in Microsoft Word DOCX files on Windows using the installed EndNote Word add-in. Use for temporary/static citation conversion, additions or bibliography refresh, EndNote field and Traveling Library checks, or Word/EndNote COM diagnosis. Also audit manuscript/library handoffs, attachment availability and independent source-byte matches, and permanent-master continuity for explicitly protected documents and groups.
+description: Maintain a permanent EndNote library and reusable full-text literature cards, deduplicate without breaking cited IDs, diagnose missing Word references, and insert or refresh genuine CWYW fields on Windows. Includes optional qualify citation-format checks, persistent local search and manuscript/library handoff audits.
 ---
 
 # EndNote CWYW
 
 Create real, refreshable EndNote fields through the official Word add-in. Treat visible citation text as insufficient evidence: a genuine result must contain EndNote field codes and embedded record metadata.
+
+## Start here on every return to a library
+
+Find the existing project configuration before creating any work directory or index. On this workstation, consult `references/local-projects.md` if present; this private routing file is intentionally absent from the public plugin. Otherwise use the project's `endnote-project/1` JSON. Keep one canonical `.enl + .Data`, one fixed `index_dir`, and the explicit protected manuscript list. Dated candidates are snapshots, not new masters.
+
+Read [persistent library maintenance](references/persistent-library.md) for the executable sync → search → protected-ID check → candidate update → dedup check → record receipt → publish/sync loop. A library-update task includes deduplication review every time; do not silently reset the index or forget earlier protected documents. Safe verified duplicates go to recoverable Trash through EndNote after preserving metadata, attachment links and group unions. If documents actually cite one duplicate, keep it; if none cite it, keep the greatest numeric ID. Several cited versions remain protected until a deliberate Word migration is completed.
+
+For finding papers and adding citations, read [full-text knowledge cards](references/knowledge-cards.md). Search the permanent index first. With readable full text, index and read the complete paper, including later pages and figures/tables; never substitute an abstract or the first 30 search pages for a full-text card. Only absence of available full text permits a clearly marked title/abstract card. Unreadable/scanned/incomplete sources stay pending. Store what the paper supports, its limits and exact physical PDF pages for future agents. Retrieval rank is not evidence that a paper supports a claim.
+
+On first use in a project, explain that hand-edited Word citation/bibliography output is overwritten by EndNote refresh, then ask once: “修订中默认保留 EndNote 输出，终稿再按 qualify 规范优化；现在需要只检查规范，还是已到终稿、需要优化？” Continue independent citation work while awaiting an answer. Default to `draft / defer_to_final`; silence is not consent. Persist an actual answer via `format-policy`, and reuse it on later tasks. The current user's explicit choice to defer already authorizes that default. [Qualify rules and overwrite behavior](references/qualify-citations.md) distinguishes persistent library/style changes from final display edits. Do not apply this institutional profile to unrelated users or journal submissions without their selection.
+
+Prefer the existing deterministic interfaces described in [interface map](references/interface-map.md). Computer use remains a fallback for an unsupported native action or an inspected dialog; no blind repeated clicks.
 
 ## Non-negotiable rules
 
@@ -26,6 +38,7 @@ Before live Word/EndNote automation or failure recovery, read [references/window
 - **Convert static citations:** map every reference to a verified EndNote record, replace each static citation with an unformatted EndNote citation, remove the obsolete static bibliography only when performing a complete conversion, then format the isolated candidate.
 - **Add citations to a genuine CWYW DOCX:** use [cite-from-pdfs](../cite-from-pdfs/SKILL.md) for PDF-backed additions and an updated library copy. Preserve existing fields when their embedded identities and record numbers resolve to that library. For a foreign library or duplicate record numbers for one work, `scripts/rebind_cwyw.py` checks embedded records and prepares verified temporary citations for native reformatting. Disclose any unsupported layouts or display overrides.
 - **Refresh changed EndNote metadata:** correct the records in EndNote, use the official update command, and verify that the refreshed Traveling Library contains the new values. If EndNote retains stale embedded metadata, rebuild the affected citations through the temporary-citation route.
+- **A Word citation no longer exists in the library:** run the persistent registry's `diagnose` first. Check library identity, Trash, published dedup mappings, backups and embedded Traveling Library records. A matching title alone does not prove deletion by deduplication. `prepare-repair` only converts verified published mappings into temporary citations on a separate copy; follow with official native formatting and independent audits. Update the Word citation itself, not only its displayed number or bibliography.
 - **Repair display-only output after COM is blocked:** preserve the genuine fields and make only an explicitly bounded OOXML display/style correction. Label this as a fallback; it does not synchronize library metadata.
 
 ## Workflow

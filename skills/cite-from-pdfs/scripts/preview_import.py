@@ -67,16 +67,17 @@ def comparison(query, other, source, key, outcome):
     }
 
 
-def forecast(existing, selected, records, library_id):
+def forecast(existing, selected, records, library_id, historical_ids=()):
     items = existing + selected
     if not items:
         raise ValueError("No existing citations or selected PDFs")
     preferred = {row["original_id"] for row in existing if row["library_ids"] == [library_id]}
+    preferred.update(historical_ids)
     index = RecordIndex(records)
     issues = []
     resolved, aliases = {}, {}
     try:
-        resolved, _, aliases = plan_import(items, records, preferred)
+        resolved, _, aliases = plan_import(items, records, preferred, library_id)
         for row in existing:
             if row["pdf_id"] not in resolved and row["reference_type"] != "Journal Article":
                 issues.append(f"{row['pdf_id']}: missing {row['reference_type'] or 'untyped'} record requires explicit migration")
@@ -138,6 +139,10 @@ def make_preview(args):
     database = sdb_path_for_enl(source)
     work = check_work_path(args.work_dir)
     require_closed_endnote()
+    historical_ids, project_hashes = set(), {}
+    if getattr(args, "project_config", None):
+        from library_registry import project_protection
+        historical_ids, project_hashes = project_protection(args.project_config, source)
     hashes = {path: sha256_file(path) for path in (docx, source, database, args.catalog, args.plan)}
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
     if not isinstance(plan, dict) or not isinstance(plan.get("insertions"), list):
@@ -206,7 +211,7 @@ def make_preview(args):
         if sha256_file(snapshot) != hashes[database]:
             raise RuntimeError("Library changed while taking the snapshot")
         if existing or selected:
-            report = forecast(existing, selected, read_endnote_active_records(snapshot), read_library_id(snapshot))
+            report = forecast(existing, selected, read_endnote_active_records(snapshot), read_library_id(snapshot), historical_ids)
         else:
             report = {"status": "REVIEW", "scope": "import_preview", "review_reasons": ["No existing citations or selected PDFs"], "rows": [], "active_library_records": len(read_endnote_active_records(snapshot)), "target_library_id": read_library_id(snapshot), "planned_new_works": None}
     require_closed_endnote()
@@ -216,6 +221,8 @@ def make_preview(args):
             raise RuntimeError("Source has an uncheckpointed database after preview")
     if any(sha256_file(path) != digest for path, digest in hashes.items()):
         raise RuntimeError("A source changed during the preview")
+    if any(sha256_file(Path(path)) != expected for path, expected in project_hashes.items()):
+        raise RuntimeError("Protected project document/config changed during preview")
 
     all_errors = placement_errors + evidence_errors
     if all_errors:
@@ -304,6 +311,7 @@ def main(argv=None):
     for name in ("docx", "enl", "catalog", "plan", "work-dir", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--explain", choices=("zh", "en"), help="Show a private, readable review with manuscript text in this terminal.")
+    parser.add_argument("--project-config", type=Path)
     parser.add_argument("--report-md", type=Path, help="Optional Markdown preview path for human review.")
     args = parser.parse_args(argv)
     output = check_work_path(args.output, ".json")
