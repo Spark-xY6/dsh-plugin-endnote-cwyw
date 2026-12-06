@@ -410,6 +410,18 @@ def _is_import_progress(hwnd, title):
 
 
 def run_endnote_import(enl_path: Path, enw_path: Path, timeout: float = 40.0) -> dict[str, object]:
+    from native_session import NativeLease
+    lease = NativeLease("import")
+    lease.acquire()
+    result = None
+    try:
+        result = _run_endnote_import(enl_path, enw_path, timeout)
+        return result
+    finally:
+        lease.finish(bool(result and result.get("cleanly_closed")), "Inspect candidate import result before retrying")
+
+
+def _run_endnote_import(enl_path: Path, enw_path: Path, timeout: float = 40.0) -> dict[str, object]:
     """Import through the candidate's own library window and owned file picker."""
     enl_path = Path(enl_path).resolve(strict=True)
     enw_path = Path(enw_path).resolve(strict=True)

@@ -96,7 +96,9 @@ Safe handling:
 
 ## 5. Output-style handling
 
-Use `ENFormatBibliographyDlg` to open EndNote's Configure Bibliography dialog. On the proven Windows build, the style combo had control ID `5049` and the OK button had ID `1`. Select the exact item by its text, send selection-change notifications, click OK, then invoke `ENFormatBibliography` again.
+Prefer the measured route in [native jobs](native-jobs.md): change only the style element of an existing EndNote-created `EN.Layout` before the first macro, then run the native formatter. A first implementation that edited the variable after the first macro saved the new name but retained numeric citations. Its test was rejected and the order corrected. Always inspect actual display text.
+
+When no recognized native layout exists, use `ENFormatBibliographyDlg` to open EndNote's Configure Bibliography dialog. On the known Windows build, the style combo had control ID `5049` and the OK button had ID `1`. Verify ownership and exact item text. Messages have bounded waits; send confirmation once asynchronously, then inspect native completion. The revised timeout fallback has automated tests; its click path was not re-tested natively in v0.7.0. Stop for manual handoff if the result is uncertain.
 
 Do not save as soon as the dialog returns. Wait until:
 

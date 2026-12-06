@@ -196,36 +196,53 @@ def find_control(hwnd: int, control_id: int, win32gui: object, win32con: object)
     return None
 
 
-def combo_items(hwnd: int, win32gui: object) -> dict[str, object]:
+_TIMED_OUT_CONTROL_BUFFERS: list[object] = []
+
+
+def send_control_message(hwnd, message, wparam=0, lparam=0, *, keepalive=None):
+    """Bound native UI calls; timeout is an uncertain outcome, never a retry signal."""
     user32 = ctypes.WinDLL("user32", use_last_error=True)
-    user32.SendMessageW.argtypes = [
-        wintypes.HWND,
-        wintypes.UINT,
-        wintypes.WPARAM,
-        wintypes.LPARAM,
+    user32.SendMessageTimeoutW.argtypes = [
+        wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+        wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t),
     ]
-    user32.SendMessageW.restype = ctypes.c_ssize_t
-    count = int(user32.SendMessageW(hwnd, CB_GETCOUNT, 0, 0))
-    current = int(user32.SendMessageW(hwnd, CB_GETCURSEL, 0, 0))
+    user32.SendMessageTimeoutW.restype = wintypes.LPARAM
+    result = ctypes.c_size_t()
+    ctypes.set_last_error(0)
+    ok = user32.SendMessageTimeoutW(hwnd, message, wparam, lparam, 0x0002 | 0x0020, 1500, ctypes.byref(result))
+    if not ok:
+        if keepalive is not None:
+            _TIMED_OUT_CONTROL_BUFFERS.append(keepalive)
+        raise RuntimeError(f"Native control message {message:#x} did not complete (error {ctypes.get_last_error()}); preserve the dialog and inspect, do not resend")
+    return ctypes.c_ssize_t(result.value).value
+
+
+def combo_items(hwnd: int, win32gui: object) -> dict[str, object]:
+    count = send_control_message(hwnd, CB_GETCOUNT)
+    current = send_control_message(hwnd, CB_GETCURSEL)
+    if count < 0 or count > 2000:
+        raise RuntimeError("Unexpected style selector size; inspect the native dialog")
     items: list[str] = []
-    for index in range(max(count, 0)):
-        length = int(user32.SendMessageW(hwnd, CB_GETLBTEXTLEN, index, 0))
-        buffer = ctypes.create_unicode_buffer(max(length + 1, 1))
-        user32.SendMessageW(hwnd, CB_GETLBTEXT, index, ctypes.addressof(buffer))
+    deadline = time.monotonic() + 15
+    for index in range(count):
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Style selector read budget exhausted; inspect without repeating the operation")
+        length = send_control_message(hwnd, CB_GETLBTEXTLEN, index)
+        if length < 0 or length > 32768:
+            raise RuntimeError("Unexpected native style label length")
+        buffer = ctypes.create_unicode_buffer(length + 1)
+        copied = send_control_message(hwnd, CB_GETLBTEXT, index, ctypes.addressof(buffer), keepalive=buffer)
+        if copied < 0 or copied > length:
+            raise RuntimeError("Native style selector changed during its read")
         items.append(buffer.value)
     return {"count": count, "current_index": current, "items": items}
 
 
 def select_combo(hwnd: int, index: int) -> int:
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    user32.SendMessageW.argtypes = [
-        wintypes.HWND,
-        wintypes.UINT,
-        wintypes.WPARAM,
-        wintypes.LPARAM,
-    ]
-    user32.SendMessageW.restype = ctypes.c_ssize_t
-    return int(user32.SendMessageW(hwnd, CB_SETCURSEL, index, 0))
+    selected = send_control_message(hwnd, CB_SETCURSEL, index)
+    if selected != index:
+        raise RuntimeError("Native style selection was not accepted")
+    return selected
 
 
 def find_control_by_class(
@@ -351,12 +368,13 @@ def find_style_dialog(
 
 
 def document_style(document: object) -> str | None:
+    from html import unescape
     try:
         value = document.Variables("EN.Layout").Value
     except Exception:
         return None
     match = re.search(r"<Style>(.*?)</Style>", str(value), flags=re.DOTALL)
-    return match.group(1) if match else None
+    return unescape(match.group(1)) if match else None
 
 
 def collect_com_report(document: object) -> dict[str, object]:
@@ -537,6 +555,24 @@ def recover_running_document(
         pythoncom.CoUninitialize()
 
 
+def set_existing_layout_style(document, style):
+    """Change only the style in a native-created EN.Layout; never synthesize fields/layout."""
+    from xml.sax.saxutils import escape
+    try:
+        variable = document.Variables("EN.Layout")
+        value = str(variable.Value)
+    except Exception:
+        return False
+    matches = list(re.finditer(r"<Style>.*?</Style>", value, flags=re.DOTALL))
+    if len(matches) != 1 or not value.startswith("<"):
+        return False
+    # This variable is EndNote's private layout format, not a stable public API.
+    # Only replace the existing element; the native macro and independent audit decide success.
+    match = matches[0]
+    variable.Value = value[:match.start()] + "<Style>" + escape(style) + "</Style>" + value[match.end():]
+    return True
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Convert EndNote temporary citations into genuine CWYW fields through Word."
@@ -546,17 +582,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--enl", type=Path)
     parser.add_argument("--report", type=Path)
     parser.add_argument("--style")
+    parser.add_argument("--style-route", choices=("auto", "layout", "dialog"), default="auto")
     parser.add_argument("--expect-main", type=int)
     parser.add_argument("--expect-references", type=int)
     parser.add_argument("--expect-record-ids")
     parser.add_argument("--expected-source-sha256")
+    parser.add_argument("--expected-library-sha256")
+    parser.add_argument("--expected-database-sha256")
     parser.add_argument("--require-superscript", action="store_true")
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument("--preflight-only", action="store_true")
     return parser
 
 
-def main() -> int:
+def _main(lease) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     args = build_parser().parse_args()
     source = args.input.resolve()
@@ -624,6 +663,20 @@ def main() -> int:
         return 1
     if args.enl is None:
         raise ValueError("Supply --enl with the candidate library path for native Word formatting.")
+    from native_session import event, installed_styles
+    if args.style and args.style_route != "dialog":
+        styles = installed_styles()
+        match = next((name for name in styles if name.casefold() == args.style.casefold()), None)
+        if match is None:
+            raise ValueError("Requested style was not found in installed .ens files; inspect styles or use the verified dialog route")
+        args.style = match
+        expected["style"] = match
+
+    lease.acquire()
+    for path, wanted in ((source, source_hash), (args.enl.resolve(), args.expected_library_sha256), (args.enl.resolve().with_suffix(".Data") / "sdb/sdb.eni", args.expected_database_sha256)):
+        if wanted and sha256_file(path).casefold() != wanted.casefold():
+            raise RuntimeError("Frozen input changed before native lease acquisition: " + path.name)
+    event("opening_library", library=str(args.enl.resolve()))
 
     try:
         import pythoncom
@@ -650,6 +703,7 @@ def main() -> int:
         candidate_dir.rmdir()
         raise
     isolation = FormatIsolation(target)
+    event("library_bound", pid=endnote_info["pid"])
 
     def record_unexpected_dialogs() -> None:
         try:
@@ -695,6 +749,7 @@ def main() -> int:
                 raise RuntimeError("Word COM did not open the candidate in a dedicated process")
             owned = True
             shared["word_pid"] = pid
+            event("word_started", pid=pid)
             application.Visible = True
             previous_alerts = application.DisplayAlerts
             application.DisplayAlerts = 0
@@ -733,10 +788,22 @@ def main() -> int:
                         or int(active.ActiveWindow.Hwnd) != shared["document_hwnd"]):
                     raise RuntimeError("Target Word document is no longer active")
                 isolation.check()
+                event("native_macro", name=name)
                 result = application.Run(name)
                 isolation.check()
                 return result
 
+            # EndNote caches the style on the first format call for this document.
+            # A later variable edit can change the name while leaving numeric output
+            # unchanged. Set an existing native layout before the first call.
+            if args.style and args.style_route != "dialog":
+                previous_style = document_style(document)
+                shared["style_before_initial_format"] = previous_style
+                if previous_style != args.style and set_existing_layout_style(document, args.style):
+                    shared["style_route"] = "existing_native_layout"
+                    event("style_layout", style=args.style)
+                elif previous_style != args.style and args.style_route == "layout":
+                    raise RuntimeError("Native EN.Layout is absent or unrecognized; use the inspected dialog route")
             com_call_with_retry(lambda: run_native_macro("ENFormatBibliography"), pythoncom)
             shared["initial_format_returned"] = True
             active = application.ActiveDocument
@@ -748,7 +815,12 @@ def main() -> int:
                 shared["style_after_initial_format"] = current_style
                 if current_style == args.style:
                     shared["style_already_active"] = True
+                elif shared.get("style_route") == "existing_native_layout":
+                    raise RuntimeError("Native refresh did not retain requested layout style; inspect before retrying")
                 else:
+                    if args.style_route == "layout":
+                        raise RuntimeError("Native EN.Layout is absent or unrecognized; use the inspected dialog route")
+                    shared["style_route"] = "native_dialog"
                     shared["dialog_stage"] = True
                     com_call_with_retry(
                         lambda: run_native_macro("ENFormatBibliographyDlg"), pythoncom
@@ -762,6 +834,7 @@ def main() -> int:
                 document, candidate_output, expected, args.timeout, pythoncom, isolation
             )
             shared["saved"] = True
+            event("candidate_saved")
         except Exception as exc:
             shared["error"] = f"{type(exc).__name__}: {exc}"
             shared["needs_recovery"] = bool(shared.get("format_started") and not isolation.error)
@@ -845,7 +918,7 @@ def main() -> int:
                         parent = win32gui.GetParent(combo)
                         for notification in (CBN_SELCHANGE, CBN_SELENDOK):
                             check_style_owner()
-                            win32gui.SendMessage(
+                            send_control_message(
                                 parent,
                                 win32con.WM_COMMAND,
                                 combo_ctrl_id | (notification << 16),
@@ -853,7 +926,9 @@ def main() -> int:
                             )
                         after_combo = combo_items(combo, win32gui)
                         check_style_owner()
-                        win32gui.SendMessage(ok_button, win32con.BM_CLICK, 0, 0)
+                        # A synchronous BM_CLICK can block outside the worker timeout.
+                        # Queue it once; only macro completion and the saved audit prove success.
+                        win32gui.PostMessage(ok_button, win32con.BM_CLICK, 0, 0)
                         style_selection = {
                             "before": before_combo,
                             "requested": args.style,
@@ -947,6 +1022,7 @@ def main() -> int:
     if success:
         # On Windows rename fails atomically if another caller has created the destination.
         candidate_output.rename(output)
+        event("published", output=str(output))
     if not thread.is_alive() and not any(candidate_dir.iterdir()):
         candidate_dir.rmdir()
     result = {
@@ -976,6 +1052,17 @@ def main() -> int:
             report.write(rendered + "\n")
     print(rendered)
     return 0 if success else 1
+
+
+def main() -> int:
+    from native_session import NativeLease
+    lease = NativeLease("format")
+    result = None
+    try:
+        result = _main(lease)
+        return result
+    finally:
+        lease.finish(result == 0, "See the format report and stderr events; unresolved operations require review")
 
 
 if __name__ == "__main__":

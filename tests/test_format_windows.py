@@ -59,14 +59,22 @@ class FormatWindowTests(unittest.TestCase):
     def test_audited_candidate_published_after_verified_close(self):
         self.run_simulated_format(foreign_during_macro=False, close_ok=True)
 
-    def run_simulated_format(self, *, foreign_during_macro, close_ok):
+    def test_requested_style_is_set_before_first_native_macro(self):
+        self.run_simulated_format(foreign_during_macro=False, close_ok=True, style="Author-Date")
+
+    def run_simulated_format(self, *, foreign_during_macro, close_ok, style=None):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            stack.enter_context(patch("native_session.NativeLease", return_value=Mock()))
             root = Path(tmp).resolve()
             source, output = root / "source.docx", root / "delivered.docx"
             lib, report = root / "test.enl", root / "report.json"
             source.write_bytes(b"frozen source")
             lib.touch()
             doc = MagicMock(FullName=str(source))
+            variable = MagicMock(Value="<ENLayout><Style>Nature</Style></ENLayout>")
+            doc.Variables.return_value = variable
+            if style:
+                stack.enter_context(patch("native_session.installed_styles", return_value=[style]))
             doc.ActiveWindow.Hwnd = 100
             app = MagicMock()
             app.ActiveDocument = doc
@@ -85,6 +93,8 @@ class FormatWindowTests(unittest.TestCase):
 
             def run_macro(name):
                 self.assertEqual(name, "ENFormatBibliography")
+                if style:
+                    self.assertEqual(formatter.document_style(doc), style)
                 if foreign_during_macro:
                     windows_of_owned_pid.append(20)
 
@@ -114,7 +124,7 @@ class FormatWindowTests(unittest.TestCase):
             stack.enter_context(patch.object(formatter, "save_if_complete", side_effect=save))
             stack.enter_context(patch.object(sys, "argv", [
                 "format", "--enl", str(lib), "--input", str(source), "--output", str(output), "--report", str(report)
-            ]))
+            ] + (["--style", style] if style else [])))
             with io.TextIOWrapper(io.BytesIO(), encoding="utf-8") as stream, redirect_stdout(stream):
                 result = formatter.main()
             detail = json.loads(report.read_text(encoding="utf-8"))

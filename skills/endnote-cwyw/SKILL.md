@@ -23,6 +23,8 @@ On first use in a project, explain that hand-edited Word citation/bibliography o
 
 Prefer the existing deterministic interfaces described in [interface map](references/interface-map.md). Computer use remains a fallback for an unsupported native action or an inspected dialog; no blind repeated clicks.
 
+For multiple native tasks or agents, use [persistent native jobs](references/native-jobs.md): reuse one local queue, submit the explicit candidate library, and inspect saved progress by job ID. Native imports and formatting share a fail-closed Windows mutex and durable interruption receipt. Timeout means inspect the existing attempt, not submit it again. The optional MCP stdio server is an explicit client integration, not a global configuration change.
+
 If the model lacks reliable computer-use or a native step needs user interaction, use [manual handoff and resumption](references/manual-handoff.md). Complete the independent work and prepare the exact candidate first. Give short steps with real absolute file paths, the required visible end state, whether to leave the window open or save/close it, and what you will check on return. Explicitly explain the capability limit; do not abandon the remaining work or ask the user to repeat completed steps. The current formatter requires EndNote closed before relaunch. For a manual Word refresh, keep the matching candidate library open through refresh and save, then audit both citation identity and saved library-record associations; normal-looking numbers alone do not prove success. Manual output must not impersonate an automatic success receipt.
 
 ## Non-negotiable rules
@@ -99,7 +101,7 @@ conda run -n base python -X utf8 <skill-dir>\scripts\format_cwyw.py `
   --report <format-report.json>
 ```
 
-Use `--preflight-only` to check paths, placeholders and expected counts before live formatting. It does not establish desktop readiness or verify a running Office session. Inspect processes and windows separately when their state is uncertain. The formatter refuses to overwrite outputs. It uses Word's `ENFormatBibliography`, optionally selects a style through EndNote's own Configure Bibliography dialog, waits for stable fields, and attempts exact-document recovery if an RPC error occurs after formatting.
+Use `--preflight-only` to check paths, placeholders and expected counts before live formatting. It does not establish desktop readiness or verify a running Office session. Inspect processes and windows separately when their state is uncertain. The formatter refuses to overwrite outputs. It uses Word's `ENFormatBibliography`; when possible, it changes only the style element of an existing native layout before the first macro. The inspected Configure Bibliography dialog remains fallback. See `native-jobs.md` for tested versions and failure boundaries.
 
 ### 5. Prove the result independently
 
@@ -128,7 +130,7 @@ Require all of the following before replacing any named target:
 - Expected main `EN.CITE` count, exactly one `EN.REFLIST`, and zero temporary citations remain.
 - Every main citation contains parseable bibliographic metadata in its field code or `w:fldData`; empty record tags do not pass.
 - Field-derived record IDs and `EN.Libraries` record IDs match the expected set, and the frozen target-library identity check passes.
-- The requested output style is present in `EN.Layout`; superscript checks pass when required.
+- The requested output style is present in `EN.Layout`; superscript checks pass when required. Also inspect actual citation and bibliography output: a matching style name alone can coexist with stale numeric citations. Script PASS does not replace this display check.
 - Source and protected backup hashes remain frozen.
 - Package/media differences are within the declared edit boundary. If Word rewrites media, rebuild from the frozen base using only the explicitly required OOXML members and re-audit.
 - The final candidate hash equals the delivered target hash.

@@ -14,6 +14,9 @@ import endnote_window as windows
 
 class EndNoteWindowTests(unittest.TestCase):
     def setUp(self):
+        lease = patch("native_session.NativeLease", return_value=Mock())
+        lease.start()
+        self.addCleanup(lease.stop)
         self.process = Mock(pid=41)
         self.process.poll.return_value = None
         self.target = windows.TargetWindow(self.process, Path("target.enl"), 101, "Afx:Fixture", 12345)

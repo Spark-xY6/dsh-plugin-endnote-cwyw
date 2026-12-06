@@ -430,7 +430,7 @@ def parse_settings(settings_xml: bytes) -> dict[str, object]:
     style_match = re.search(r"<Style>(.*?)</Style>", layout, flags=re.DOTALL)
     ids = sorted({int(value) for value in re.findall(r"<item>(\d+)</item>", libraries)})
     return {
-        "style_name": style_match.group(1) if style_match else None,
+        "style_name": __import__("html").unescape(style_match.group(1)) if style_match else None,
         "record_ids_from_settings": ids,
         "has_endnote_layout": bool(layout),
         "has_endnote_libraries": bool(libraries),
