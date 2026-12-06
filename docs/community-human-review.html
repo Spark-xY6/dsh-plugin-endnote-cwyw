@@ -1,0 +1,32 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EndNote 社区实践：3 项关键判断已人改</title><style>*{box-sizing:border-box}body{margin:0;background:#eef3f7;color:#192d43;font:20px/1.6 'Microsoft YaHei','Segoe UI',sans-serif}main{max-width:1120px;margin:0 auto;padding:40px 48px;background:white}small,.eyebrow{font-size:15px;color:#526a80}h1{font-size:36px;line-height:1.35;margin:10px 0 18px}h2{font-size:24px;margin:24px 0 10px}p{margin:12px 0}.lead{font-size:22px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:24px 0}.metric{background:#edf6f7;padding:17px 22px;border-top:4px solid #16808a;border-radius:5px}.metric strong{display:block;font-size:42px;line-height:1.3}.metric span{font-size:17px}.status{font-size:17px;background:#f1f5f8;padding:14px 18px;border-radius:5px}.warn{background:#fff5e7;border-left:4px solid #bd831a}table{border-collapse:collapse;width:100%;margin:16px 0;font-size:18px;table-layout:fixed}td,th{border:1px solid #d8e2e9;padding:12px 16px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f0f5f8}.flow{display:grid;grid-template-columns:1fr 48px 1fr;gap:10px;align-items:center}.box{border:1px solid #cedde6;border-radius:6px;padding:18px}.arrow{text-align:center;font-size:32px;color:#16808a}.mono{font-family:Consolas,monospace;font-size:16px;overflow-wrap:anywhere}.foot{border-top:1px solid #d8e2e9;margin-top:25px;padding-top:15px;font-size:15px;color:#526a80}img{display:block;max-width:100%;height:auto}a{color:#076a91;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 Consolas;background:#f0f5f8;padding:16px}blockquote{border-left:4px solid #16808a;padding:10px 20px;margin:22px 0;background:#edf6f7}li,code{overflow-wrap:anywhere}@media(max-width:700px){body{font-size:16px}main{padding:22px 18px}h1{font-size:27px}h2{font-size:22px}.metrics{gap:7px}.metric{padding:10px}.metric strong{font-size:29px}.metric span{font-size:13px}.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{font-size:12px}td,th{padding:7px}.lead{font-size:18px}}</style><main><h1>EndNote 社区实践：3 项关键判断已人改</h1>
+<p>本页记录已有社区实践的选择与取舍。姚卓成已在本次对话中提出意见并确认推进；审核日期为 2026-12-06。此前的四项自查清单已留存，不作为社区实践人改的证据。</p>
+<p>三项资料均完成机审；对应的路线判断现为 <strong>人改 3 项，精修 0 项</strong>。人改范围是下列优先级和采用边界。后续接口测试、代码质量及性能结论另记实际证据，不能用人改标签代替实测；整篇评测仍按其未完成小节的最低状态记录。</p>
+<h2>飞书规范要求什么</h2>
+<p>已回读<a href="https://dptechnology.feishu.cn/docx/ZoBBdBfWWo3WhRxzLPfcZBr8n9g">平台内审模板</a> revision 132 和<a href="https://dptechnology.feishu.cn/docx/TCHDdAVk4o14kxxunrHcibVFnPd">平台反馈模板</a> revision 27。</p>
+<ul>
+<li><strong>机审</strong>：Agent 调研、整理证据与提出初步判断。</li>
+<li><strong>人改</strong>：人工审核关键判断，补充专业认识，调整取舍和优先级。</li>
+<li><strong>精修</strong>：事实与判断确认后进一步打磨；AI 不能自行宣布人改或精修。</li>
+</ul>
+<p>你说的社区实践对应 <strong>1.2「行业内有哪些好的解决方案」和 8.1「有哪些东西值得我们学习」</strong>。人改也适用于其他关键判断，不只限于社区调研。模板要求按价值排序、不凑数，没有规定固定的人审数量；本次按你要求的 2–5 项范围选择 3 项。</p>
+<h2>1. EndNote for Word：接口与任务排队（人改）</h2>
+<p><strong>先看原件：</strong> <a href="https://github.com/felimet/endnote-for-word/blob/a7153dcbe084f9910264db765702c3d699e14781/README.md">项目说明</a>与<a href="https://github.com/felimet/endnote-for-word/blob/a7153dcbe084f9910264db765702c3d699e14781/scripts/mcp_server.py#L1237-L1255">MCP 任务队列</a>。固定提交 <code>a7153dc</code>，服务版本 1.6.0；同文件 1332–1366、1623–1653 行还可核对执行及弹窗状态处理。原机审轮次未执行该项目；随后新增的原版接口实测、融入修正和实际结果，单列在接口实测报告中。</p>
+<p><strong>已有实践：</strong> 给 Agent 一个结构化调用入口，把需要 Word／EndNote 的操作排队执行，返回任务状态和阻塞弹窗信息。底层仍使用 PowerShell、Word COM 和 CWYW；源码可见队列及 Windows 命名互斥锁。</p>
+<p><strong>我的判断：</strong> 这是我们减少 computer-use 和封装调用入口的首要参考。现有 COM 路线并非我们独有，不能把接口自动化本身当作领先证据；应重点验证长期主库、跨库身份和交接的实际价值。它的按文稿创建库等默认行为不适合直接搬入我们的长期主库场景。</p>
+<p><strong>人工意见与最终取舍：</strong> 用户认为该项目值得重点研究，要求核查更完善的接口、稳定性、任务排队和弹窗处理，并学习其 GitHub 标签做法用于未来推广。先展示拟纳入清单，再用公开库与 Word 副本实测；只有实际有帮助的机制才融入。原话：“他的接口要实测，别是过期的不行的那种”“不是无脑融入，先实测实际有帮助提升才融入，他有启发但不够好的我们优化融入”。用户已对接口预检、串行队列、弹窗反馈、超时恢复、GitHub Topics／版本发布五项方案确认“可以，那就这样推进”。结论：优先推进，经实测筛选并改进，不整包替换现有实现。</p>
+<h2>2. Zotero MCP：长期索引与全文覆盖（人改，暂缓接入）</h2>
+<p><strong>先看原件：</strong> <a href="https://github.com/54yyyu/zotero-mcp/blob/c0193115e6023de267fa6ff22ba69aefb5c3ca5c/docs/semantic-search.md">语义检索与索引维护</a>和<a href="https://github.com/54yyyu/zotero-mcp/blob/c0193115e6023de267fa6ff22ba69aefb5c3ca5c/docs/configuration.md#L248-L310">全文提取与分段设置</a>。固定提交 <code>c019311</code>；已核对 <code>semantic_search.py</code> 的增量获取和分段配置，未运行其索引服务。</p>
+<p><strong>已有实践：</strong> 固定保存检索库，处理后续变化；把“找哪篇论文”和“找论文中的哪段”分开，给出匹配段落及位置。</p>
+<p><strong>需要一起看的限制：</strong> 该版本文档列出的默认索引提取为每 PDF 50 页，单次全文展示为 10 页；段落索引默认关闭，开启后默认保留 20 段。默认单向量模式还可能只检索条目开头，不能把全文选项当成全文都可搜。这些是固定来源的说明与实现，不是本轮性能实测。</p>
+<p><strong>我的判断：</strong> 值得吸收固定索引、增量更新、页码定位和覆盖提示。全文内容卡片仍须独立记录完整阅读与提取失败状态；检索索引不能证明已经读完。我们当前 FTS5／BM25 是持久文本检索，不应包装成已实现该项目的向量检索。</p>
+<p><strong>人工意见与最终取舍：</strong> 用户明确“zotero我们先不涉及，先做好endnote”。结论：保留已完成的社区调研，本轮不安装、接入或实测 Zotero；继续完善本项目已有的 EndNote 长期索引。原有“有全文必须基于全文制作内容卡片、没有全文才用题目摘要”的要求继续执行，不能因为暂缓 Zotero 而缩减全文要求。</p>
+<h2>3. BibDedupe：疑似重复复核后再合并（人改，保留现有规则）</h2>
+<p><strong>先看原件：</strong> <a href="https://github.com/CoLRev-Environment/bib-dedupe/blob/3036ab9e10c163e15539b78bfc286fb0f4d474d5/docs/usage.rst">官方使用流程</a>与<a href="https://github.com/CoLRev-Environment/bib-dedupe/blob/3036ab9e10c163e15539b78bfc286fb0f4d474d5/bib_dedupe/merge.py#L150-L215">合并实现</a>。固定提交 <code>3036ab9</code>。</p>
+<p><strong>已有实践：</strong> 规范化、匹配、疑似重复项导出复核和合并分步处理；合并支持自定义保留 ID 并维护来源字段。README 的零误合并表述是项目自述，不能当作我们文献库中的验证结论。</p>
+<p><strong>我的判断：</strong> 适合借鉴候选匹配与待复核输出。所查通用合并函数不会替我们核对 Word 的真实引用；保留版本、去重映射与 Word 修复仍需本项目已有规则，不能直接把默认合并结果写进主库。本轮没有新做同任务去重对比，历史实测保留原版本归属。</p>
+<p><strong>人工意见与最终取舍：</strong> 用户明确“重复也先按照我们的来”。结论：本轮不接入 BibDedupe，也不改去重规则。真实 Word 引用使用的 ID 优先保留；没有引用时保留最大 ID；多个版本均被引用时先保护，迁移后再处理。去重映射及 Word 缺失引用排查继续由本项目维护。</p>
+<h2>审核记录及后续证据</h2>
+<p>审核人：姚卓成；日期：2026-12-06；来源：本次对话中对三个项目的具体意见、拟纳入清单确认，以及明确要求将三项列为人改。固定来源提交保持不变。</p>
+<p>原机审判断及限制已保留；新增人工意见约束实施范围。今后若 AI 实质修改这些判断，应重新标为机审并请人工确认。机器补充的接口实测另列结果、版本和未验证项，不自动升级为精修。</p>
+<p>社区调研的原始轮次只读查阅原件和关键代码，未执行三方工具；后续新增的 EndNote 接口实测与融入报告单独记录。所选是最相关的实践，不是全网穷尽调研。此材料归入<a href="https://dptechnology.feishu.cn/wiki/T5npwYTtSiHXVtk2DiYcEjy7nCh">EndNote 评测记录</a>的行业概况，作者说明和分支索引同步维护。原 v0.6.0 附件保留历史；本页的新人工意见才是此次人改依据。</p>
+</main></html>

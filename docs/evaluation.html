@@ -1,33 +1,108 @@
-<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EndNote 验收记录：版本与范围</title>
-<style>html{color:#1d3033;background:#fbfaf6;font:17px/1.75 system-ui,"Microsoft YaHei",sans-serif}body{max-width:52rem;margin:0 auto;padding:clamp(1rem,5vw,3.5rem)}h1,h2{line-height:1.35;color:#103b3c}h1{font-size:clamp(1.8rem,4vw,2.6rem);margin:.1em 0 .5em}h2{font-size:1.4rem;margin:1.5em 0 .5em}p{margin:.6em 0}table{border-collapse:collapse;width:100%;font-size:.94em}th,td{text-align:left;border-bottom:1px solid #c8d0cb;padding:.4em .55em}thead{background:#e9f0ec}a{color:#07595b;text-underline-offset:.16em}code{overflow-wrap:anywhere}li{margin:.4em 0}a:focus-visible{outline:2px solid currentColor}@media(max-width:36rem){body{padding:.9rem}th,td{padding:.28em;font-size:.92em}}</style></head>
-<body><main><h1>EndNote 验收记录：按版本与检查范围阅读</h1>
-<p><strong>历史桌面测试证明对应历史版本完成过原生操作；当前版本必须有自己的测试回执。</strong>结构、论文身份、附件、Word 格式化、重开和删引重插分别记录，不能相互代替。</p>
-<h2>当前版本 0.4.0</h2>
-<p>2026-12-02 使用 Windows、conda base Python 3.13.9、Word 16.0.17932.21140 和 EndNote 21.0.0 build 17096 完成隔离测试。<a href="evaluation-code-sha256.json">生产代码 SHA-256 清单</a>绑定本轮代码；各项回执及输出摘要见 <a href="evaluation.json">current_candidate</a>。结果不继承历史 PASS。</p>
-<table><thead><tr><th>本次检查</th><th>实际结果与范围</th></tr></thead><tbody>
-<tr><td>离线回归</td><td>91 项 Python 测试与 2 项 Node 包解析/技能挂载测试通过。未将包测试称为全新 DSH profile 安装。</td></tr>
-<tr><td>导入与原生格式化</td><td>同篇公开 PDF 的两个文件只新增一条记录，样例库 190→191；保留 #60，新增 #2470；两处引文、两条书目。</td></tr>
-<tr><td>删除、更新、重插</td><td>Word 原生域删除后经官方 CWYW 更新为一条，重插临时引文并经官方宏恢复为两条。计数 2→1→2，各保存阶段零临时引文。</td></tr>
-<tr><td>重开与视觉</td><td>交付和重插后的稿件均由 Word 只读重开并导出一页 PDF。实际查看重插后整页，两处上标、两条书目可见，未见截断或重叠；仅限这个小型样例。</td></tr>
-<tr><td>交接核验</td><td>总状态 REVIEW。两处引文身份、新 #2470 独立源 PDF 字节、旧 #60 记录、12 个分组和两个旧 PDF 的保留检查通过。</td></tr>
-<tr><td>固定主库配置</td><td>候选角色、一个保护稿件及 #60、所需分组和基线检查通过，没有发布或写回主库。</td></tr>
-<tr><td>缺 PDF 反例</td><td>要求每条已引记录有内部 PDF 时按预期 FAIL，定位到 #60。</td></tr>
-<tr><td>样例来源保护</td><td>17 个已冻结样例输入文件全部保持原哈希，0 个改变。</td></tr>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>验收记录：按版本与检查范围阅读</title><style>*{box-sizing:border-box}body{margin:0;background:#eef3f7;color:#192d43;font:20px/1.6 'Microsoft YaHei','Segoe UI',sans-serif}main{max-width:1120px;margin:0 auto;padding:40px 48px;background:white}small,.eyebrow{font-size:15px;color:#526a80}h1{font-size:36px;line-height:1.35;margin:10px 0 18px}h2{font-size:24px;margin:24px 0 10px}p{margin:12px 0}.lead{font-size:22px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:24px 0}.metric{background:#edf6f7;padding:17px 22px;border-top:4px solid #16808a;border-radius:5px}.metric strong{display:block;font-size:42px;line-height:1.3}.metric span{font-size:17px}.status{font-size:17px;background:#f1f5f8;padding:14px 18px;border-radius:5px}.warn{background:#fff5e7;border-left:4px solid #bd831a}table{border-collapse:collapse;width:100%;margin:16px 0;font-size:18px;table-layout:fixed}td,th{border:1px solid #d8e2e9;padding:12px 16px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f0f5f8}.flow{display:grid;grid-template-columns:1fr 48px 1fr;gap:10px;align-items:center}.box{border:1px solid #cedde6;border-radius:6px;padding:18px}.arrow{text-align:center;font-size:32px;color:#16808a}.mono{font-family:Consolas,monospace;font-size:16px;overflow-wrap:anywhere}.foot{border-top:1px solid #d8e2e9;margin-top:25px;padding-top:15px;font-size:15px;color:#526a80}img{display:block;max-width:100%;height:auto}a{color:#076a91;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 Consolas;background:#f0f5f8;padding:16px}blockquote{border-left:4px solid #16808a;padding:10px 20px;margin:22px 0;background:#edf6f7}li,code{overflow-wrap:anywhere}@media(max-width:700px){body{font-size:16px}main{padding:22px 18px}h1{font-size:27px}h2{font-size:22px}.metrics{gap:7px}.metric{padding:10px}.metric strong{font-size:29px}.metric span{font-size:13px}.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{font-size:12px}td,th{padding:7px}.lead{font-size:18px}}</style><main><h1>验收记录：按版本与检查范围阅读</h1>
+<p><strong>历史桌面测试证明对应历史版本完成过原生操作；当前版本必须有自己的测试回执。</strong> 文件结构、论文身份、附件、Word 格式化、关闭重开和删引重插各自记录，不能相互代替。<a href="evaluation.json">机器可读记录</a> · <a href="evaluation.html">中文 HTML</a></p>
+<h2>当前版本</h2>
+<p>0.7.0 的真实接口与持久队列验证见<a href="native-interface-validation.md">完整报告</a>和<a href="native-interface-evidence.json">精确源码/输出回执</a>：177 项 Python、2 项 DSH 测试通过，两份公开副本的作者—年份显示与身份核验通过，任务顺序和重启保留通过。首次融入的显示反例、旧版人工取消和未复测的弹窗备用路径均保留。三项社区路线判断的<a href="community-human-review.md">人改记录</a>与技术机审分开。</p>
+<p>0.6.0 的找库检查见<a href="onboarding-validation.md">首次使用实测</a>；0.5.0 的<a href="maintenance-validation.md">长期维护</a>与<a href="manual-handoff-validation.md">人工接续</a>保留原版本归属。</p>
+<h2>历史版本：0.4.0</h2>
+<p>0.4.0 于 2026-12-02 完成了下列隔离测试。环境为 Windows、conda base Python 3.13.9、Word 16.0.17932.21140 和 EndNote 21.0.0 build 17096。被测生产文件见<a href="evaluation-code-sha256.json">代码 SHA-256 清单</a>，各阶段输出与回执摘要见 <code>evaluation.json</code> 的 <code>current_candidate</code>。这些是本版本的新证据，不继承下面的历史 PASS。</p>
+<table>
+<thead>
+<tr>
+<th>本次检查</th>
+<th>实际结果与范围</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>离线回归</td>
+<td>91 项 Python 测试通过，包含身份、媒体和交接反例；2 项 Node 包解析/技能挂载测试通过，后者不等于全新 DSH profile 安装测试</td>
+</tr>
+<tr>
+<td>原生导入与格式化</td>
+<td>同一公开论文的两个 PDF 文件只新增一条记录，隔离样例库 190→191；保留 #60，新增 #2470；Nature 下两处引文、两条书目、零临时引文</td>
+</tr>
+<tr>
+<td>原生删除、更新与重插</td>
+<td>在 Word 中删除新增引文域并经官方 CWYW 更新，计数 2→1；在 Word 插回临时引文并经官方宏格式化，恢复 1→2；各保存阶段零临时引文</td>
+</tr>
+<tr>
+<td>重开与视觉</td>
+<td>初次交付和重插后均由 Word 只读重开、导出一页 PDF；实际查看重插后的整页，两处上标和两条书目可见，未见截断或重叠；只适用于这个小型样例</td>
+</tr>
+<tr>
+<td>交接核验</td>
+<td>总状态 REVIEW；两处引文身份、新 #2470 的独立源 PDF 字节匹配、旧 #60 记录和 12 个分组及两个旧 PDF 的保留检查通过</td>
+</tr>
+<tr>
+<td>固定主库配置</td>
+<td>候选角色、一个保护稿件及其 #60、所需分组和基线保留检查通过；没有发布或写回主库</td>
+</tr>
+<tr>
+<td>缺 PDF 反例</td>
+<td>开启“所有已引记录必须有内部 PDF”后按预期 FAIL，定位到原先就没有内部 PDF 的 #60</td>
+</tr>
+<tr>
+<td>样例来源保护</td>
+<td>17 个已冻结样例输入文件全部保持原哈希，0 个改变</td>
+</tr>
 </tbody></table>
-<p><strong>REVIEW 原因保留：</strong>旧 #60 没有内部 PDF，样例库的一个 XLS 附件也不能算 PDF。新增源文件一致性通过不代表旧全文齐全，不判断科学主张的支持度；项目配置只保护明确列出的一个样例稿。</p>
-<p>原生操作使用隔离公开样例、自编稿和公开论文，正式项目资料没有用作写入测试。代码清单不含说明文件和最终安装包，安装包摘要由发布记录另行绑定。完整 SQLite integrity_check、未覆盖的复杂引文区域和其他应用版本未验证。</p>
-<h2>历史桌面案例：原回执标为 0.1.0</h2>
-<p>原始记录日期为 2026-11-21，位于提交 <code>a1da89dbdd39ee40312d0113312cc9cc1b165782</code> 的 <code>docs/evaluation.json</code>。该提交定位证据文件；原回执未单独记录被测代码提交和安装包摘要，这两项保持未知。</p>
-<p>当时在 Word <code>16.0.17932.21140</code>、EndNote <code>21.0.0 build 17096</code> 上，同篇公开 PDF 的两份副本只新增一条记录，副本库为 190→191。官方 CWYW 删除新增引文后，书目由 2 条变为 1 条；重插后恢复为 2 条。历史保存文件如下：</p>
-<table><thead><tr><th>已保存的 Word</th><th>正文引文位置</th><th>文末条目</th><th>嵌入的库记录号</th></tr></thead><tbody>
-<tr><td>部分已引用的输入稿</td><td>1</td><td>1</td><td>60</td></tr><tr><td>副本交付稿</td><td>2</td><td>2</td><td>60、2470</td></tr><tr><td>在 Word 里删除 Sandve 后</td><td>1</td><td>1</td><td>60</td></tr><tr><td>从配套库重新插入后</td><td>2</td><td>2</td><td>60、2470</td></tr><tr><td>以 191 条副本库再次运行</td><td>2</td><td>2</td><td>60、2470</td></tr></tbody></table>
-<p>原回执还记录 7/7 个来源文件未变、21 项离线 Python 测试、2 项 DSH 包测试，以及 DSH <code>0.2.2-rc.5</code> 加载两个技能。它未验证模型自主选文献的准确性。完整原始字段保留在 JSON 的 <code>historical_evidence[].original_report</code>。</p>
-<h2>0.3.0 证据归属纠正</h2>
-<p>提交 <code>fbe281489c9e17399f57ced3722b496ffd52e516</code> 将日期改为 2026-11-24、版本改为 0.3.0、离线 Python 测试改为 59 项，但上述原生计数未改变。此前实现已由 <code>acbe10a0ad5a35122b00d14d1cba4a2bfc93070b</code> 更新，因此旧原生结果不能代表新版重新通过。</p>
-<p>本次将原生结果归还原始历史记录。0.3.0 的 59 项离线测试与 2 项包测试作为历史报告另列，同版本完整原生往返在这份证据中为 <code>UNVERIFIED</code>。</p>
-<h2>测试材料与判断边界</h2>
-<p>原生测试可使用 EndNote 自带 Sample Library 的隔离副本、自编段落，以及公开 Sandve 等人 2013 年论文 <em>Ten Simple Rules for Reproducible Computational Research</em>。正文与方案见仓库 examples。只操作副本，正常关闭后冻结摘要。</p>
-<p>恢复另存成功不能替代再次刷新通过。脚注/尾注临时引文扫描不等于这些区域完整域审计。缺少专有排序规则而未运行 SQLite integrity_check 时保留未执行状态。结果不代表所有文稿、所有 EndNote 版本或真实协作者效率。</p>
-<p><a href="evaluation.md">完整 Markdown 记录</a> · <a href="evaluation.json">逐项机器可读证据</a></p>
-</main></body></html>
+<p>交接结果保留 REVIEW：旧 #60 无内部 PDF，样例库还带一个 XLS 附件，不能把它算成 PDF。新增 PDF 的源文件一致性通过，不代表全部旧全文已经齐全，也不判断论文是否支持具体科学主张。固定主库配置只保护明确列出的一个样例稿，不扩称所有历史稿件。</p>
+<p>原生操作使用隔离的公开样例库、自编文稿和公开论文，正式项目主库和稿件不作写入测试对象。代码清单不包含仍可更新的说明文件或最终安装包；安装包摘要由对应发布记录另行绑定。完整数据库 integrity_check、未覆盖区域的复杂引文和其他 Office/EndNote 版本仍不在本轮验收范围。</p>
+<h2>历史桌面案例：0.1.0 记录</h2>
+<p>原始回执在提交 <code>a1da89dbdd39ee40312d0113312cc9cc1b165782</code> 的 <code>docs/evaluation.json</code> 中，记录日期为 2026-11-21，release 为 0.1.0。它没有单独记录被测代码提交或安装包摘要，因此这些值保持未知；上述提交用于定位证据文件，不能冒充被测代码版本。</p>
+<p>当时的环境是 Windows、Microsoft Word <code>16.0.17932.21140</code>、EndNote 21 <code>21.0.0 build 17096</code> 和 DSH <code>0.2.2-rc.5</code>。同一篇公开 PDF 的两份副本只新增一条记录，副本库活跃记录数为 190→191。Word 官方 CWYW 生成引文后，删除新增引文并更新，书目数从 2 变为 1；重插后恢复为 2。原始回执中的全部字段保留在 <code>historical_evidence[].original_report</code>。</p>
+<table>
+<thead>
+<tr>
+<th>历史保存文件</th>
+<th align="right">引文位置</th>
+<th align="right">书目条目</th>
+<th>内嵌记录号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>部分已引用的输入稿</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td>60</td>
+</tr>
+<tr>
+<td>副本交付稿</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td>60、2470</td>
+</tr>
+<tr>
+<td>在 Word 中删去新增引文后</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td>60</td>
+</tr>
+<tr>
+<td>从配套库重插后</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td>60、2470</td>
+</tr>
+<tr>
+<td>以更新后的副本库再次运行</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td>60、2470</td>
+</tr>
+</tbody></table>
+<p>原回执还记录 7/7 个来源文件未变、21 项离线 Python 测试及 2 项 DSH 包测试。它没有验证模型自主选择文献的准确性。</p>
+<h2>0.3.0 记录的归属纠正</h2>
+<p>提交 <code>fbe281489c9e17399f57ced3722b496ffd52e516</code> 把同一文件中的日期改为 2026-11-24、版本改为 0.3.0，并更新为 59 项离线 Python 测试；其中 saved_documents 的原生 2→1→2 数据并未改变。0.3.0 的实现此前已在 <code>acbe10a0ad5a35122b00d14d1cba4a2bfc93070b</code> 更新，涉及导入、插入准备和窗口控制等代码。</p>
+<p>本次纠正把原生数据归还给原始历史回执；0.3.0 报告中的 59 项离线测试和 2 项包测试作为该版本的历史报告单独列出。同版本完整原生往返未在这份证据中建立，标记 <code>UNVERIFIED</code>。没有将“旧测试仍有参考价值”写成“新版重新通过”。</p>
+<h2>隔离原生测试输入</h2>
+<ol>
+<li>将 EndNote 自带的 Sample Library 恢复到新目录，保存后正常关闭。只操作这个副本。</li>
+<li>用 <code>examples/seed.md</code> 的自编段落制作小型 DOCX，经官方 CWYW 插入既有文献。</li>
+<li>使用公开的 Sandve 等人 2013 年论文 <em>Ten Simple Rules for Reproducible Computational Research</em> 作为补引案例，按 <code>examples/plan.json</code> 核对物理第 2 页证据。</li>
+<li>通过预演、候选库导入、官方格式化和独立审计，保存输出。再在 Word EndNote 选项卡实际删除、更新、关闭重开、重插并更新；冻结每个保存文件和配套库的摘要。</li>
+</ol>
+<p>新脚本的静态 PASS 不证明它经过官方 Word 插入。没有可交互桌面、被无关窗口阻挡或原生操作失败时，保留真实结果和恢复回执，不能把恢复另存成功记成再次刷新通过。</p>
+<h2>范围说明</h2>
+<p>静态检查不打开 Word。它检查的字段范围、数据库身份依据和允许变化的包成员必须在报告中可见；缺少对应输入的项目为未验证。脚注/尾注的残留临时引文扫描不等于这些区域的完整 CWYW 域审计。完整 SQLite integrity_check 若因专有排序规则不可用而未执行，也应保留未执行状态。</p>
+<p>本页只说明技术验收，不宣称对所有文稿、所有 EndNote 版本或真实协作者工作效率的普遍效果。</p>
+</main></html>

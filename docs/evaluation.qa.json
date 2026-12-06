@@ -1,0 +1,43 @@
+{
+  "checks": [
+    {
+      "width": 1200,
+      "overflow": false,
+      "images": 0,
+      "loaded": true,
+      "headings": [
+        "验收记录：按版本与检查范围阅读",
+        "当前版本",
+        "历史版本：0.4.0",
+        "历史桌面案例：0.1.0 记录",
+        "0.3.0 记录的归属纠正",
+        "隔离原生测试输入",
+        "范围说明"
+      ],
+      "requests": [],
+      "errors": [],
+      "network": "offline",
+      "isolated_copy": true
+    },
+    {
+      "width": 390,
+      "overflow": false,
+      "images": 0,
+      "loaded": true,
+      "headings": [
+        "验收记录：按版本与检查范围阅读",
+        "当前版本",
+        "历史版本：0.4.0",
+        "历史桌面案例：0.1.0 记录",
+        "0.3.0 记录的归属纠正",
+        "隔离原生测试输入",
+        "范围说明"
+      ],
+      "requests": [],
+      "errors": [],
+      "network": "offline",
+      "isolated_copy": true
+    }
+  ],
+  "visual_inspection": "separate"
+}

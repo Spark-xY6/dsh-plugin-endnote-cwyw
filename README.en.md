@@ -8,6 +8,16 @@ Handoff checks distinguish citation identity, available attachments, independent
 
 Keep one permanent project library and reusable local index. [Maintenance](skills/endnote-cwyw/references/persistent-library.md) protects actually cited IDs, otherwise selects the largest duplicate ID, retains verified replacement history and prepares missing-citation repairs. [Knowledge cards](skills/endnote-cwyw/references/knowledge-cards.md) use complete available full text; title/abstract cards are explicitly labelled fallbacks. Persistent local FTS5 search reuses unchanged rows. The optional [qualify profile](skills/endnote-cwyw/references/qualify-citations.md) asks once and defaults to postponing display-only polishing until the final version. The [interface map](skills/endnote-cwyw/references/interface-map.md) separates verified automation from UI fallback.
 
+## 0.7.0: persistent native jobs and fewer style dialogs
+
+After testing the original [EndNote for Word](https://github.com/felimet/endnote-for-word) interfaces, this release adds durable job IDs, a serial queue, a shared Windows mutex and optional MCP stdio tools. Exact candidate libraries remain required. Uncertain completion holds later jobs for review, without killing Office or blindly retrying.
+
+![Actual read-only Word reopen after native formatting](docs/images/native-author-date.jpg)
+
+Two public-copy jobs on Word 16 / EndNote 21 produced actual author–date citations, passed independent identity checks (2/2 each), ran sequentially and retained their status after restart, with no clicks during formatting. All 177 Python and two DSH tests passed. An initial adaptation changed the style name but retained numeric display; it was rejected and corrected by setting the existing native layout before the first macro. The old baseline required manual cancellation, so timings do not support a speedup ratio. The revised bounded dialog fallback has not been re-tested natively.
+
+[Measured results and limits](docs/native-interface-validation.md) · [Evidence](docs/native-interface-evidence.json) · [Queue and recovery](skills/endnote-cwyw/references/native-jobs.md) · [MIT attribution](THIRD_PARTY_NOTICES.md)
+
 ## Start even when you do not know where the library is
 
 Say: “Help maintain this manuscript's references. I do not know where my EndNote library is or how to open it.” The assistant first reuses an existing project registration, then searches bounded relevant folders if needed and offers recognizable choices. The `.enl` is the file to open; `.Data` is its companion folder. You do not need to locate the database or write a configuration yourself.
@@ -49,10 +59,10 @@ Reports separate structure, identity, media preservation, native formatting, reo
 
 ## Use it
 
-Native import and formatting require Windows Microsoft Word, EndNote Desktop and a compatible Python environment. The source version is 0.5.0; run `npm pack` in the repository root to build a local package. Separately published downloads are listed on the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases). Install the package actually built or downloaded:
+Native import and formatting require Windows Microsoft Word, EndNote Desktop and a compatible Python environment. The source version is 0.7.0; run `npm pack` in the repository root to build a local package. Versioned installers, standalone skills and checksums are listed on the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases). Install the package actually built or downloaded:
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.5.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.7.0.tgz').Path
 ```
 
 Give your assistant the manuscript, PDF folder and `.enl` path. Save and close EndNote normally before native library operations. Read-only file checks do not launch Office.

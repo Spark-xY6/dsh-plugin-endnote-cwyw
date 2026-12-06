@@ -8,6 +8,16 @@
 
 同一项目可以长期使用同一个库和索引。以后回来找文献，先搜索已有的全文、内容卡片和引用历史；维护时优先保留 Word 真正引用的记录，未引用的重复项保留最大 ID。经过核验的去重对应关系会留存，旧稿缺少记录时可追查并在副本上修复。
 
+## 0.7.0：让原生任务排队，减少样式弹窗
+
+借鉴并实测 [EndNote for Word](https://github.com/felimet/endnote-for-word) 的原生接口后，新增持久任务队列、可查询的任务 ID、共享操作锁和可选 MCP stdio 入口。每次仍指定已确认的候选库；超时保存现场并暂停后续任务，人工处理后核对再接续。
+
+![新版输出在 Word 中只读重开的真实截图](docs/images/native-author-date.jpg)
+
+在 Word 16 / EndNote 21 的两套公开副本上，作者—年份样式真正生效，论文身份各 2/2 匹配，两项顺序执行且重启后记录保留，格式化时无需点击。177 项 Python 与 2 项 DSH 测试通过。首次融入曾出现“样式名变了、数字引文没变”，已修正调用顺序并保留反例；不能只凭样式名称判断成功。旧版弹窗尝试由用户取消，不能用其耗时计算加速倍数。修正后的弹窗备用点击路径尚未原生复测。
+
+[完整实测与取舍](docs/native-interface-validation.md) · [机器回执](docs/native-interface-evidence.json) · [队列与人工恢复](skills/endnote-cwyw/references/native-jobs.md) · [MIT 来源归因](THIRD_PARTY_NOTICES.md)
+
 ## 不知道文献库在哪，也可以直接开始
 
 可以直接说：“帮我维护这篇论文的引用，我不知道 EndNote 库放在哪里，也不太会打开。”助手会先查已有登记；找不到时，在相关文件夹有限范围查找，再让你认名称或选数字。`.enl` 是要打开的文件，`.Data` 是要一起保留的文件夹，不需要自己进入它找数据库。
@@ -64,10 +74,10 @@
 
 ## 怎么用
 
-原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。当前源码版本为 0.5.0，可在仓库根目录运行 `npm pack` 生成本地安装包；单独发布的下载包以[仓库发布页](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases)为准。安装实际生成或下载的包：
+原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。当前源码版本为 0.7.0，可在仓库根目录运行 `npm pack` 生成本地安装包；发布页提供插件包、独立技能包和校验文件。安装实际生成或下载的包：
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.5.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.7.0.tgz').Path
 ```
 
 把稿件、PDF 文件夹和 `.enl` 路径发给 AI 即可。进行原生库操作前，先正常保存并关闭 EndNote；只读文件检查不要求启动 Office。

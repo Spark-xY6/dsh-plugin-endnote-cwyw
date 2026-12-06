@@ -1,35 +1,52 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>桌面端 Word 与 EndNote 引文方案对比与选型</title>
-<style>
-:root{color-scheme:light dark;--bg:#fcfbf6;--fg:#1b282a;--muted:#43504e;--link:#075a60;--rule:#bbc9c4}
-@media(prefers-color-scheme:dark){:root{--bg:#17201f;--fg:#f1f1e8;--muted:#c2cec9;--link:#87d7ce;--rule:#53655e}}
-*{box-sizing:border-box}html{background:var(--bg);color:var(--fg);font:17px/1.75 system-ui,"Microsoft YaHei",sans-serif}body{max-width:56rem;margin:auto;padding:clamp(1rem,5vw,4rem)}h1,h2,h3{line-height:1.4}h1{font-size:clamp(1.8rem,4vw,2.7rem);max-width:22em;margin:.25em 0 .65em}h2{font-size:1.45rem;margin:1.6em 0 .5em}h3{font-size:1.1rem;margin:0}p{margin:.55em 0}a{color:var(--link);text-underline-offset:.18em}.scope{color:var(--muted)}section.tool{border-top:1px solid var(--rule);padding:.85rem 0}.refs{font-size:.93rem}li{padding:.25em 0}.closing{border-left:.24rem solid var(--link);padding-left:1rem}a:focus-visible{outline:2px solid var(--link);outline-offset:.18em}
-</style>
-</head>
-<body><main>
-<h1>桌面端 Word 与 EndNote 引文方案对比与选型</h1>
-<p>合作者给你一份已插入部分引文的 Word、一份较早的 EndNote 库和一批 PDF。同一篇文章有两种题名写法，旧稿里的某个记录号在本地库中又恰好指向另一篇文章。你要补全证据，并把稿子交回给合作者，让对方能在 Word 里继续用 EndNote 增删引文。</p>
-<p>EndNote 把引用的书目信息嵌入 Word，称为“随文文献库”（Traveling Library）。即使找不到原库，Word 也可能显示出正确的引文和参考文献。同一篇论文在不同计算机的库中可能有不同的记录号。因此交付时还需要核实，引用实际连到随稿交付的哪条记录。 <a href="https://docs.endnote.com/docs/endnote/2025/v1/windows/en/content/09word/the_traveling_library.htm">随文文献库</a> · <a href="https://docs.endnote.com/docs/endnote/2025/windows/v1/content/09word/working_on_diffrntcomptrs.htm">在不同计算机上工作</a></p>
-<h2>现有工具能做到哪一步</h2>
-<p class="scope">2026 年 11 月 21 日核对了以下维护者的公开文档。下表比较输入、处理方式和交付物。另有同一稿件上的三款 EndNote 工具实测、模型裸跑对照和两个数据集上的查重比较。<a href="comparison.html">查看实测结果</a></p>
-<section class="tool"><h3>EndNote 桌面版及其 Word 加载项</h3><p>EndNote 可以从 PDF 的 DOI（论文数字标识符）获取元数据、比较重复条目，并在 Word 的“边写边引”（Cite While You Write，CWYW）加载项中增删引文。已经知道在哪一句引用哪篇文章时，可以直接使用这些原生操作，本项目同样依赖它们。</p><p class="refs"><a href="https://docs.endnote.com/docs/endnote/2025/windows/v1/content/08import/importing_pdf_files.htm">PDF 导入</a> · <a href="https://support.clarivate.com/Endnote/s/article/EndNote-20-Steps-to-remove-duplicates-from-your-EndNote-library?language=en_US">库内去重</a> · <a href="https://docs.endnote.com/docs/endnote/2025/windows/v1/content/09word/editing_citations.htm">编辑引文</a></p></section>
-<section class="tool"><h3>PubMate</h3><p>稿件已经写有 DOI 或 PMID（PubMed 记录编号）时，PubMate 能提取标记、生成导入文件并创建供 EndNote 格式化的临时引文。本项目覆盖更早一步，从稿件中缺少依据的陈述和一组 PDF 开始寻找合适的出处。</p><p class="refs"><a href="https://github.com/jgassens/PubMate">PubMate 工作流程</a></p></section>
-<section class="tool"><h3>endnote-word-cwyw-skill 与 endnote-insert</h3><p>前者把已有编号的参考文献对应到 EndNote X9 导入批次的记录号，再在 Word 里刷新。后者为已经对应到文献的标记直接写入 DOCX 的 EndNote 域。两者说明已有工具能处理“标记转引文”。本项目还要核实稿件中已经存在的活动引文属于目标库的哪条记录，调用原生加载项后再审查稿件副本。</p><p class="refs"><a href="https://github.com/lizhbei1995/endnote-word-cwyw-skill/blob/main/SKILL.md">临时引文方案</a> · <a href="https://github.com/matsuikentaro1/endnote-insert">直接写域的方案</a></p></section>
-<section class="tool"><h3>Zotero 与 DSH 社区的 dsh-zotero</h3><p>Zotero 能识别并合并候选重复条目，用自己的 Word 插件更新引文。dsh-zotero 能从本地 Zotero 库查询笔记、证据片段和引文文本。团队继续维护 Zotero 库时，这条路径很合适。本项目的交付对象是使用指定 EndNote 库的 Word 合作者。</p><p class="refs"><a href="https://www.zotero.org/support/duplicate_detection">Zotero 重复条目</a> · <a href="https://www.zotero.org/support/word_processor_plugin_usage">Zotero Word 插件</a> · <a href="https://github.com/Vncntvx/dsh-zotero/blob/main/docs/getting-started.en.md">dsh-zotero 入门</a></p></section>
-<section class="tool"><h3>JabRef 与 ASySD</h3><p>JabRef 对作者、题名、期刊等字段加权比较，在导入时也能筛选疑似重复条目。ASySD 面向系统综述，可对多来源检索结果去重并返回唯一记录。它们解决了“哪些条目是同一篇文章”。在已有 Word 稿中，还要确保正文多次引用都指向选定的那一条记录。</p><p class="refs"><a href="https://github.com/JabRef/user-documentation/blob/main/en/finding-sorting-and-cleaning-entries/findduplicates.md">JabRef 查重</a> · <a href="https://github.com/camaradesuk/ASySD/blob/master/README.md">ASySD</a></p></section>
-<section class="tool"><h3>Pandoc</h3><p>Pandoc 的 DOCX 引文扩展能把已有 EndNote 域解析为 Pandoc 引文，配合引文处理器可排版引用和文末文献。对从源稿生成出版文档的工作，这很实用。本项目还要求合作者拿到保留活动引文的 Word 和配套 EndNote 库，能再次使用 EndNote 插件修改。</p><p class="refs"><a href="https://pandoc.org/MANUAL.html#extension-citations-docx">读取 DOCX 引文</a> · <a href="https://pandoc.org/MANUAL.html#citations">引文排版</a></p></section>
-<h2>这个项目补上的三个环节</h2>
-<ol><li><strong>给出引用的理由。</strong> 代理阅读 PDF 对应页，在稿件中定位句子，并写下文献支持该句的理由。题名匹配只能帮助确认读到的是哪篇文章。</li>
-<li><strong>让同一篇论文在稿内使用同一条记录。</strong> 对照目标库核实 DOI、PMID 和书目信息；候选条目被确认等价时优先保留稿内已用记录。只有近似题名且缺少有效标识时，需要更多字段佐证。相似文献出现标识冲突时留待复核。旧库中仍可保留其他稿件使用的重复条目。</li>
-<li><strong>成对交付稿件和文献库。</strong> 工作流复制库、核对旧引文、调用 Word 中的 EndNote 加载项，然后检查保存后的引文位置、文献身份和库标识。检查通过才交付；失败时仍能从输入副本重新开始。</li></ol>
-<p class="closing">原生流程需要 Windows 桌面版 Word、兼容的 EndNote 桌面版及其 CWYW 加载项，并需要相应稿件和文献的读取权限。一次端到端实测能验证该组输入的交付结果。跨学科选文准确率、任意文献库的查重召回率，以及各种 Word 样式、脚注和第三方引用系统的兼容性，仍需分别验证。</p>
-<h2 id="adoption">从现有工具借鉴了什么</h2>
-<section class="tool"><h3>先预览，再导入</h3><p>借鉴 PubMate 的预演模式和报告。新预览逐条列出已选 PDF 和 Word 旧引文，显示会复用哪个目标库记录、哪些文献需要新增、多个输入会共用哪一条新记录。遇到身份冲突时，整批进入复核，预计新增条数留空。运行预览只读取关闭状态的库，不启动 Word 或 EndNote。</p><p class="refs"><a href="https://github.com/jgassens/PubMate">PubMate</a></p></section>
-<section class="tool"><h3>把有差异的字段摆在一起</h3><p>借鉴 JabRef 的差异对照和 Zotero 按字段挑选主记录的方式。私有预览分别列出输入文献和候选记录的 DOI、PMID、题名、首位作者、年份、期刊、卷和首页，说明归一化后哪些字段仍然不同。原稿里的旧编号碰巧占用了目标库中另一篇文章的编号时，也能看到两条记录间的差异。预览从临时数据库副本读取数据，报告留在本机，供文档持有人复核。</p><p class="refs"><a href="https://github.com/JabRef/user-documentation/blob/main/en/finding-sorting-and-cleaning-entries/findduplicates.md">JabRef</a> · <a href="https://www.zotero.org/support/duplicate_detection">Zotero</a></p></section>
-<section class="tool"><h3>让读者找到引文所依据的原话</h3><p>dsh-zotero 展示证据片段的来源和注释页码。本项目在每个拟补引位置记录理由、PDF 实际页码和一段原文。导入前重新打开对应 PDF，核对引文确实出现在该页。该段文字能否支持稿件中的论点，还需阅读上下文判断。</p><p class="refs"><a href="https://github.com/Vncntvx/dsh-zotero/blob/main/docs/getting-started.en.md">dsh-zotero</a></p></section>
-</main></body></html>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EndNote &amp;amp; Word Citation Workflows: Existing Tools and Cross-Library Handoff Positioning</title><style>*{box-sizing:border-box}body{margin:0;background:#eef3f7;color:#192d43;font:20px/1.6 'Microsoft YaHei','Segoe UI',sans-serif}main{max-width:1120px;margin:0 auto;padding:40px 48px;background:white}small,.eyebrow{font-size:15px;color:#526a80}h1{font-size:36px;line-height:1.35;margin:10px 0 18px}h2{font-size:24px;margin:24px 0 10px}p{margin:12px 0}.lead{font-size:22px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:24px 0}.metric{background:#edf6f7;padding:17px 22px;border-top:4px solid #16808a;border-radius:5px}.metric strong{display:block;font-size:42px;line-height:1.3}.metric span{font-size:17px}.status{font-size:17px;background:#f1f5f8;padding:14px 18px;border-radius:5px}.warn{background:#fff5e7;border-left:4px solid #bd831a}table{border-collapse:collapse;width:100%;margin:16px 0;font-size:18px;table-layout:fixed}td,th{border:1px solid #d8e2e9;padding:12px 16px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f0f5f8}.flow{display:grid;grid-template-columns:1fr 48px 1fr;gap:10px;align-items:center}.box{border:1px solid #cedde6;border-radius:6px;padding:18px}.arrow{text-align:center;font-size:32px;color:#16808a}.mono{font-family:Consolas,monospace;font-size:16px;overflow-wrap:anywhere}.foot{border-top:1px solid #d8e2e9;margin-top:25px;padding-top:15px;font-size:15px;color:#526a80}img{display:block;max-width:100%;height:auto}a{color:#076a91;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 Consolas;background:#f0f5f8;padding:16px}blockquote{border-left:4px solid #16808a;padding:10px 20px;margin:22px 0;background:#edf6f7}li,code{overflow-wrap:anywhere}@media(max-width:700px){body{font-size:16px}main{padding:22px 18px}h1{font-size:27px}h2{font-size:22px}.metrics{gap:7px}.metric{padding:10px}.metric strong{font-size:29px}.metric span{font-size:13px}.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{font-size:12px}td,th{padding:7px}.lead{font-size:18px}}</style><main><h1>EndNote &amp; Word Citation Workflows: Existing Tools and Cross-Library Handoff Positioning</h1>
+<h2>December 6, 2026: reviewed priorities and measured adoption</h2>
+<p>The user reviewed three community references: prioritize EndNote for Word after real tests, defer Zotero, and retain this project&#39;s citation-aware deduplication rules rather than adopt BibDedupe. The detailed <a href="community-human-review.md">human revisions</a> preserve those decisions without labeling technical test results as human-reviewed.</p>
+<p><a href="https://github.com/felimet/endnote-for-word/tree/a7153dcbe084f9910264db765702c3d699e14781">EndNote for Word v1.6.0</a> passed original read-only MCP and direct PowerShell native probe/update/style tests on public copies. The selectively adapted v0.7.0 queue then passed two serialized native cases with actual author–date display and independent record identity. An initial integration that changed only the apparent style was rejected and corrected. See <a href="native-interface-validation.md">measured outcomes and limitations</a>, including the untested revised dialog fallback and the upstream process-killing cleanup that was not adopted.</p>
+<p>A collaborator sends a Word draft with live EndNote citations. You have a different EndNote library and a folder of PDFs. Record <code>#60</code> in the draft points to an unrelated paper in your library, while the actual paper sits at <code>#1</code> and a spelling variant sits at <code>#2</code> without a DOI. The practical question is whether you can reconcile those identities, add missing PDF-backed citations with attachments, and hand back an editable Word + library pair without breaking existing citations or corrupting either library.</p>
+<p>EndNote already supplies the essential foundation. Its Word add-in stores bibliographic data inside each formatted citation, the <em>Traveling Library</em>, and Clarivate explicitly documents that the same reference can have different record numbers across computers. A visually clean reference list—or even a plain file hash manifest—therefore cannot prove that a subsequent edit or attachment lookup will hit the right record. <a href="https://docs.endnote.com/docs/endnote/2025/v1/windows/en/content/09word/the_traveling_library.htm">Traveling Library</a> · <a href="https://docs.endnote.com/docs/endnote/2025/windows/v1/content/09word/working_on_diffrntcomptrs.htm">Working on different computers</a></p>
+<h2>Which existing tools fit which job?</h2>
+<p>The table covers the workflows described by their maintainers (surveyed through 2026-11-26), alongside a companion study comparing representative EndNote utilities, dedicated deduplicators (<code>BibDedupe</code>), and fresh agent sessions on the same manuscript. <a href="comparison.md">Measured comparison</a></p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>What it already does well</th>
+<th>Where this plugin focuses instead</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Clarivate EndNote Desktop, CWYW &amp; Quote &amp; Cite</td>
+<td>Manual insertion, editing, bibliography refresh, and quoting highlighted library PDFs directly into Word.</td>
+<td>Native baseline for small manual edits. Our workflow builds on official <code>ENFormatBibliography</code> while automating multi-paper cross-library reconciliation on copies. <a href="https://docs.endnote.com/docs/endnote/2025/v1/windows/en/content/09word/the_cwyw_cmmnds_word-win.htm">CWYW commands</a> · <a href="https://docs.endnote.com/docs/endnote/2025/v1/windows/en/content/09word/inserting_quotations_from_pdfs.htm">Quote &amp; Cite</a></td>
+</tr>
+<tr>
+<td><code>felimet/endnote-for-word</code> &amp; <code>Breathay/endnote-cwyw</code></td>
+<td>Direct Codex/Claude integration for single-library insertion, DOI/year preflight, style switching, and re-open verification.</td>
+<td>Strong single-library alternatives. Our workflow emphasizes <strong>cross-library record-ID collision rebinding</strong>, multi-library open guards, and attaching full-text PDFs inside the paired library copy (<code>2/2</code> vs <code>0/2</code> bare). <a href="https://github.com/felimet/endnote-for-word/tree/a7153dcbe084f9910264db765702c3d699e14781">felimet</a> · <a href="https://github.com/Breathay/endnote-cwyw/tree/70fdbb3dd319625e3055af7bfc4d1959777df12e">Breathay</a></td>
+</tr>
+<tr>
+<td><code>PubMate</code>, <code>Gaoyuan</code>, <code>wmyung</code>, <code>endnote-word-cwyw-skill</code>, <code>endnote-insert</code></td>
+<td>Convert pre-tagged DOI/PMID markers or static numbered citations into temporary citations or EndNote XML field codes.</td>
+<td>Ideal when papers are already mapped/tagged (<code>PubMate</code>) or converting plain numbered text (<code>Gaoyuan</code> on supported formats). Here we start from live or partial drafts + raw PDFs and reconcile mismatched record IDs across libraries. <a href="https://github.com/jgassens/PubMate/tree/f6f3492c0ad2ff8adbb2869043b22b8bd00688fd">PubMate</a> · <a href="https://github.com/Gaoyuan-0423/endnote-cwyw-fields/tree/8a35cd6306386f3ce04c39a7d1fe2640f50b133a">Gaoyuan</a> · <a href="https://github.com/wmyung/endnote-fieldcode-converter">wmyung</a></td>
+</tr>
+<tr>
+<td><code>Zotero</code>, <code>Citavi</code>, <code>dsh-zotero</code></td>
+<td>Full-featured alternative managers with live Word add-ins and PDF excerpt workflows.</td>
+<td>Best when the team can standardize on Zotero/Citavi. When collaborators require an <code>.enl</code> library + EndNote-native Word fields, EndNote identity validation is mandatory. <a href="https://www.zotero.org/support/word_processor_plugin_usage">Zotero Word plugin</a> · <a href="https://www1.citavi.com/sub/manual7/en/using_direct_quotations.html">Citavi</a></td>
+</tr>
+<tr>
+<td><code>VeriQuote</code>, <code>SciSpace</code>, <code>AMiner</code>, <code>BibDedupe</code></td>
+<td>Claim/quote verification and bibliography matching are relevant neighboring tasks.</td>
+<td>Community benchmark claims are not measurements of our libraries or plugin. BibDedupe is not integrated. Our retained rule protects actually cited IDs, otherwise keeps the largest ID, and requires identity review before removing duplicates. <a href="https://github.com/vmnacar/veriquote">VeriQuote</a> · <a href="https://github.com/CoLRev-Environment/bib-dedupe">BibDedupe</a></td>
+</tr>
+</tbody></table>
+<h2>What the integration adds (especially for collaborator handoffs)</h2>
+<ol>
+<li><strong>Cross-library record identity reconciliation (<code>rebind_cwyw</code>)</strong>: Compares DOI, PMID, and bibliographic evidence (tolerant to journal abbreviations and <code>±1</code> yr) between embedded Word citations and the target library before touching anything. In the 60-record collision test (<code>#60</code> pointing to an unrelated bat-sonar paper), it rebound <code>#60 → #1</code>, reused <code>#2</code> despite a missing DOI and 1-word title typo, added only <code>#61</code> (Wilson) with <code>0</code> edits to existing records, and blocked writes whenever another EndNote library window was open.</li>
+<li><strong>Evidence-backed placements with PDFs attached in the paired copy</strong>: Reads local PDF pages offline, verifies quoted text on the exact physical page (leaving unsupported claims blank), and attaches added PDFs cleanly inside <code>.Data/PDF</code> (<code>2/2</code> vs <code>0/2</code> in paired comparisons) so the next collaborator can open every cited paper directly from EndNote.</li>
+<li><strong>A matched, Word-verified editable pair</strong>: Formats through the installed Word + EndNote CWYW add-in on isolated copies (<code>4 → 3 → 4</code> main citations and <code>3 → 2 → 3</code> bibliography updates verified in Word 16 + EndNote 21) and audits field codes, record IDs, and Traveling Library bindings before delivery.</li>
+</ol>
+<blockquote>
+<p><strong>Scope &amp; next verification step</strong>: Native Windows Word, EndNote Desktop with CWYW, and closed-library snapshots are required for live formatting. A companion pre-open handoff receipt prototype (<code>handoff.py</code>) has also been evaluated on constructed mismatch/attachment-swap traps, and multi-author comparative trials are planned before deciding whether to fold it into a future release. <a href="../skills/cite-from-pdfs/SKILL.md">Bibliographic workflow</a> · <a href="../skills/endnote-cwyw/SKILL.md">Native formatting and validation</a></p>
+</blockquote>
+</main></html>

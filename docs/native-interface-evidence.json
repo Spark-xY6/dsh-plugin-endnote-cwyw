@@ -1,0 +1,114 @@
+{
+  "schema": "endnote-native-validation/1",
+  "version": "0.7.0",
+  "date": "2026-12-06",
+  "upstream": {
+    "repo": "felimet/endnote-for-word",
+    "commit": "a7153dcbe084f9910264db765702c3d699e14781",
+    "tag": "v1.6.0",
+    "mcp_read_only": "PASS",
+    "native_probe": "PASS",
+    "native_update": "PASS",
+    "native_style": "PASS",
+    "style_citations": [
+      "(Wiegrebe 2008)",
+      "(Sandve, Nekrutenko et al. 2013)"
+    ],
+    "write_cleanup_live_test": "NOT_RUN"
+  },
+  "environment": {
+    "os": "Windows",
+    "word": "16.0",
+    "endnote": "21.0.0 (Bld 17096)",
+    "python": "3.13.9 (conda base)",
+    "powershell": "7.6.9"
+  },
+  "tests": {
+    "python": 177,
+    "dsh": 2
+  },
+  "baseline": {
+    "version": "0.6.0",
+    "status": "FAIL",
+    "stage": "Configure Bibliography",
+    "recovery": "User cancelled and closed public copies normally",
+    "valid_speed_comparison": false
+  },
+  "rejected_first_integration": {
+    "queue_native_status": "succeeded",
+    "acceptance": "FAIL",
+    "reason": "EN.Layout named Author-Date but both outputs retained numeric citations 1,2",
+    "fix": "Set existing native layout before the first macro"
+  },
+  "final_jobs": [
+    {
+      "case": "integrated-a",
+      "id": "b48ee14212284c9994fd223ae90d5308",
+      "state": "succeeded",
+      "started": 1796568007.87859,
+      "ended": 1796568032.68652,
+      "seconds": 24.808,
+      "style_route": "existing_native_layout",
+      "citation_results": [
+        "(Wiegrebe 2008)",
+        "(Sandve, Nekrutenko et al. 2013)"
+      ],
+      "main_fields": 2,
+      "references": 2,
+      "temporary": 0,
+      "identity_matches": 2,
+      "output_sha256": "d444d990a9252e3046ce583b7234fee375b0d4cc541aeae0791b4cea4ca14d34"
+    },
+    {
+      "case": "integrated-b",
+      "id": "7171f491f7324843b9be68a337b8ec7f",
+      "state": "succeeded",
+      "started": 1796568033.3269465,
+      "ended": 1796568054.1253738,
+      "seconds": 20.798,
+      "style_route": "existing_native_layout",
+      "citation_results": [
+        "(Wiegrebe 2008)",
+        "(Sandve, Nekrutenko et al. 2013)"
+      ],
+      "main_fields": 2,
+      "references": 2,
+      "temporary": 0,
+      "identity_matches": 2,
+      "output_sha256": "2d11248112cf130a46c141b315997939a39395cdf71f802ca0eaae46b66c3390"
+    }
+  ],
+  "serialized": true,
+  "restart_preserved": true,
+  "source_files_unchanged": 8,
+  "native_reopen": {
+    "status": "PASS",
+    "read_only": true,
+    "source_unchanged": true,
+    "visual": "PASS",
+    "pages": 1
+  },
+  "native_clicks_during_final_format": 0,
+  "limitations": [
+    "Revised bounded dialog fallback not natively re-tested",
+    "No new deletion/reinsertion roundtrip",
+    "No cross-version or human usability study",
+    "Generic style name checks do not prove visible formatting; independent display inspection remains required"
+  ],
+  "code_sha256": {
+    "skills/endnote-cwyw/scripts/format_cwyw.py": "ba91633c0efc517408e4d266994c5fc6233e936ae09758b9aa3bd5d5527deabe",
+    "skills/endnote-cwyw/scripts/native_session.py": "b01f694b125b14e625a4d2cc62ab78143d8acd721a718edca952fc3e31516d4f",
+    "skills/endnote-cwyw/scripts/native_jobs.py": "a8986eae5c18913be7cfab7cd9f36353aeff294fb2dccd4c692816abcf216fab",
+    "skills/endnote-cwyw/scripts/audit_cwyw_docx.py": "44d625c0eca36d3bdb074715eec14653a9b67aaece251a27744f93d67abcf937",
+    "skills/cite-from-pdfs/scripts/sync_to_endnote.py": "0d0f77dfc374c597290e184f6c583f638177c6ce31700bb0f2d6a89afe3455ae",
+    "tests/test_format_windows.py": "339a24386922091d126c1573582dee2d94aee981e3c45a9360aece452709bcba",
+    "tests/test_native_jobs.py": "fb0a961a5c9ab1d53e0e79929693540d78eef45b635dacbf27ea12076a5d40ab",
+    "tests/test_import_windows.py": "100122d107a8dcedea262c322b44d2a34bc1d94ad17a43a5df08b80d4e111f76"
+  },
+  "verifier": {
+    "verdict": "PASS",
+    "unresolved_critical": 0,
+    "unresolved_high": 0,
+    "medium": "Actual displayed style must be verified independently; completed for the two final Author-Date cases"
+  }
+}

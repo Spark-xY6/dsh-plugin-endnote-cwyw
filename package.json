@@ -1,11 +1,16 @@
 {
   "name": "dsh-plugin-endnote-cwyw",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Maintain a permanent EndNote library, import bibliographic lists without PDFs, reuse full-text cards and preserve cited IDs with genuine editable Word citations.",
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw.git"
+  },
   "homepage": "https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw#readme",
-  "bugs": { "url": "https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/issues" },
+  "bugs": {
+    "url": "https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/issues"
+  },
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -15,9 +20,25 @@
     "./locale/*.json": "./locale/*.json"
   },
   "icon": "./icon.svg",
-  "keywords": ["dsh-plugin", "deepseek-harness", "endnote", "cwyw", "citations", "word"],
-  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
-  "engines": { "node": ">=24.9.0", "dsh": "0.2.2-rc.5" },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "endnote",
+    "cwyw",
+    "citations",
+    "word",
+    "mcp",
+    "reference-manager"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": "0.2.2-rc.5"
+  },
   "scripts": {
     "test": "node --test tests/dsh.test.mjs"
   },
@@ -26,9 +47,26 @@
     "@deepseek-ai/dsh-skill": "0.2.2-rc.5"
   },
   "files": [
-    "index.js", "cordis.patch.yml", "icon.svg", "locale/*.json", "requirements.txt",
-    "skills/*/SKILL.md", "skills/*/scripts/*.py", "skills/*/references/*.md",
-    "README.md", "README.en.md", "docs/*.md", "docs/*.html", "docs/*.json", "docs/images/*.png",
-    "examples/seed.md", "examples/plan.json", "CONTRIBUTING.md", "SECURITY.md", "LICENSE"
+    "index.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "requirements.txt",
+    "skills/*/SKILL.md",
+    "skills/*/scripts/*.py",
+    "skills/*/references/*.md",
+    "README.md",
+    "README.en.md",
+    "docs/*.md",
+    "docs/*.html",
+    "docs/*.json",
+    "docs/images/*.png",
+    "examples/seed.md",
+    "examples/plan.json",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "docs/images/*.jpg"
   ]
 }

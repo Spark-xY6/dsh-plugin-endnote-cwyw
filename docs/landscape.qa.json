@@ -1,0 +1,37 @@
+{
+  "checks": [
+    {
+      "width": 1200,
+      "overflow": false,
+      "images": 0,
+      "loaded": true,
+      "headings": [
+        "EndNote & Word Citation Workflows: Existing Tools and Cross-Library Handoff Positioning",
+        "December 6, 2026: reviewed priorities and measured adoption",
+        "Which existing tools fit which job?",
+        "What the integration adds (especially for collaborator handoffs)"
+      ],
+      "requests": [],
+      "errors": [],
+      "network": "offline",
+      "isolated_copy": true
+    },
+    {
+      "width": 390,
+      "overflow": false,
+      "images": 0,
+      "loaded": true,
+      "headings": [
+        "EndNote & Word Citation Workflows: Existing Tools and Cross-Library Handoff Positioning",
+        "December 6, 2026: reviewed priorities and measured adoption",
+        "Which existing tools fit which job?",
+        "What the integration adds (especially for collaborator handoffs)"
+      ],
+      "requests": [],
+      "errors": [],
+      "network": "offline",
+      "isolated_copy": true
+    }
+  ],
+  "visual_inspection": "separate"
+}

@@ -4,6 +4,12 @@
 
 ## 当前版本
 
+0.7.0 的真实接口与持久队列验证见[完整报告](native-interface-validation.md)和[精确源码/输出回执](native-interface-evidence.json)：177 项 Python、2 项 DSH 测试通过，两份公开副本的作者—年份显示与身份核验通过，任务顺序和重启保留通过。首次融入的显示反例、旧版人工取消和未复测的弹窗备用路径均保留。三项社区路线判断的[人改记录](community-human-review.md)与技术机审分开。
+
+0.6.0 的找库检查见[首次使用实测](onboarding-validation.md)；0.5.0 的[长期维护](maintenance-validation.md)与[人工接续](manual-handoff-validation.md)保留原版本归属。
+
+## 历史版本：0.4.0
+
 0.4.0 于 2026-12-02 完成了下列隔离测试。环境为 Windows、conda base Python 3.13.9、Word 16.0.17932.21140 和 EndNote 21.0.0 build 17096。被测生产文件见[代码 SHA-256 清单](evaluation-code-sha256.json)，各阶段输出与回执摘要见 `evaluation.json` 的 `current_candidate`。这些是本版本的新证据，不继承下面的历史 PASS。
 
 | 本次检查 | 实际结果与范围 |
