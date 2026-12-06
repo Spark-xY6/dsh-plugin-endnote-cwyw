@@ -59,6 +59,8 @@ The importer uses the existing verified-target EndNote import dialog on a copied
 
 There is no computer-use step for list resolution, metadata export, cached search or import planning. Native import uses targeted controls and can fall back to bounded computer use when the installed EndNote version prevents reliable control identification. Do not fall back to guessing control coordinates or writing the database.
 
+If reliable computer-use is unavailable too, use [manual handoff](manual-handoff.md): prepare a verified missing-records-only delta and a candidate library, then give exact paths, the matching import filter, expected count and a save/close stop condition. The all-resolved batch export is not necessarily that delta. Inspect the saved library before any retry, verify actual imported identities and metadata, and continue the same permanent index and dedup history. User-reported completion alone does not establish import success.
+
 ## Later content cards and real citations
 
 Metadata import is not scientific reading. When full text becomes available, attach/discover it, invalidate the old title/abstract basis, read every page including figures/tables, and author the [full-text card](knowledge-cards.md). Only genuinely unavailable full text permits a clearly labelled title/abstract card. Preserve the stable EndNote ID and previous card version. Before inserting a citation into Word, verify that the actual source supports the manuscript's claim.

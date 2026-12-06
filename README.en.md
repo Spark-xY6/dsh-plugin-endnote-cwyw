@@ -20,6 +20,8 @@ Three representations of one public paper produced one canonical record with 20 
 
 ## What it does
 
+- **Continue when the model cannot reliably control the desktop.** The [manual handoff guide](skills/endnote-cwyw/references/manual-handoff.md) requires the assistant to finish independent preparation, give exact candidate paths and minimal UI steps, identify the visible stop condition, and explain its next check. A live attempt may need its window left open; restarting the current formatter requires EndNote saved and closed. After the user returns, inspect the result before retrying, and keep user-reported actions separate from verified automation receipts. This documents the fallback; no new native acceptance test of this scenario is claimed.
+
 - **Add an explicitly requested reference list without needing PDFs.** [Batch metadata import](skills/endnote-cwyw/references/batch-bibliography.md) resolves titles, DOIs, PMIDs or supplied NBIB, preserves original PubMed records, exports RIS/ENW, and deduplicates before importing missing works into a separate candidate library. Cached metadata and receipts persist across sessions.
 
 - **Reconcile citations across libraries.** The same `#60` may identify different papers. Match DOI, PMID and title/author/year metadata, then rebind verified citations through the official EndNote CWYW add-in.

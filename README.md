@@ -25,6 +25,13 @@
 - [名单批量入库](skills/endnote-cwyw/references/batch-bibliography.md)：题目、DOI、PMID 或 NBIB 转成可导入书目，先去重再加入候选库；全文下载权限不会成为书目入库的前提。
 - [可选 qualify 引文规范](skills/endnote-cwyw/references/qualify-citations.md)：修订中默认暂不优化显示格式，首次询问后保存选择，终稿再处理会被 EndNote 更新覆盖的调整。
 - [接口与备用操作](skills/endnote-cwyw/references/interface-map.md)：优先复用数据库快照、OOXML、Word COM 和现有原生接口；computer-use 用于必要的界面步骤。
+- [没有 computer-use 时的人工接续](skills/endnote-cwyw/references/manual-handoff.md)：助手先完成可自动处理的部分，再给出准确文件路径、最少操作和明确交回点；用户做完界面步骤，助手核对结果并继续。
+
+## 模型不会操作桌面，也能接着做
+
+遇到必须点击的步骤，助手会具体说明：打开哪个 `.enl`、怎样选择已有库、哪个提示需要处理，以及看到什么状态后可以交回。需要用户导入或更新 Word 时，也会先备好候选文件，说明使用的过滤器或引文样式、预期结果和保存位置。
+
+交回点分两种：正在进行且仍有效的操作可能需要保留窗口；重新启动自动格式化则必须先正常保存并退出 EndNote。用户回复完成后，助手先核对文件和记录再继续，避免重复导入。完整步骤见[人工接续说明](skills/endnote-cwyw/references/manual-handoff.md)。这是明确的操作流程；尚未新增无 computer-use 场景的原生桌面验收。
 
 ## 能帮你做什么
 

@@ -21,6 +21,8 @@ On first use in a project, explain that hand-edited Word citation/bibliography o
 
 Prefer the existing deterministic interfaces described in [interface map](references/interface-map.md). Computer use remains a fallback for an unsupported native action or an inspected dialog; no blind repeated clicks.
 
+If the model lacks reliable computer-use or a native step needs user interaction, use [manual handoff and resumption](references/manual-handoff.md). Complete the independent work and prepare the exact candidate first. Give short steps with real absolute file paths, the required visible end state, whether to leave the window open or save/close it, and what you will check on return. Explicitly explain the capability limit; do not abandon the remaining work or ask the user to repeat completed steps. The current formatter requires EndNote closed before relaunch; manual output requires independent audit and must not impersonate an automatic success receipt.
+
 ## Non-negotiable rules
 
 - Preserve the named source and backup. Freeze their SHA-256 hashes and work on a separately named candidate.

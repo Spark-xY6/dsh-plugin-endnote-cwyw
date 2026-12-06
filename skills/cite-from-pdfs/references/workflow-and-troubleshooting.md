@@ -1,5 +1,7 @@
 # Workflow and troubleshooting
 
+If the model lacks reliable computer-use, use [manual handoff and resumption](../../endnote-cwyw/references/manual-handoff.md). Prepare what can be prepared, then specify the exact candidate files, minimal manual steps, stop condition and whether EndNote must remain open or be closed. After the user returns, inspect the existing attempt or saved output before retrying. A manually saved DOCX needs independent audits; do not manufacture a formatter receipt or bypass `--publish-prepared` checks.
+
 ## Run the authorized update
 
 Use Windows PowerShell and the configured conda `base` environment. Run from the `cite-from-pdfs` skill directory, using absolute paths for inputs and fresh destinations. Substitute real paths for each angle-bracket placeholder. If the conda launcher cannot start, verify the base interpreter's executable and prefix before using its absolute path; do not switch to an arbitrary system Python.
