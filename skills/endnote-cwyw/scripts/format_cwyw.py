@@ -166,15 +166,66 @@ class FormatIsolation:
     def __init__(self, target: TargetWindow):
         self.target = target
         self.error = ""
+        self.deadline = None
 
-    def check(self) -> None:
+    def check_deadline(self):
+        if not self.error and self.deadline is not None and time.monotonic() >= self.deadline:
+            self.error = "Native formatting timed out; inspect this attempt before any further action"
         if self.error:
             raise RuntimeError(self.error)
+
+    def check(self) -> None:
+        self.check_deadline()
         try:
             self.target.require_exclusive()
         except Exception as exc:
             self.error = f"Lost exclusive ownership of the EndNote target: {exc}"
             raise RuntimeError(self.error) from exc
+        self.check_deadline()
+
+
+class WordProcessReceipt:
+    """Hold the original process handle; a reused PID cannot prove shutdown."""
+
+    def __init__(self, pid):
+        self.pid = pid
+        self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        self.kernel.OpenProcess.restype = wintypes.HANDLE
+        self.kernel.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+        self.kernel.GetProcessTimes.restype = wintypes.BOOL
+        self.kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        self.kernel.WaitForSingleObject.restype = wintypes.DWORD
+        self.kernel.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        self.kernel.GetExitCodeProcess.restype = wintypes.BOOL
+        self.kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        self.kernel.CloseHandle.restype = wintypes.BOOL
+        self.handle = self.kernel.OpenProcess(0x100000 | 0x1000, False, pid)
+        if not self.handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+        times = [wintypes.FILETIME() for _ in range(4)]
+        if not self.kernel.GetProcessTimes(self.handle, *(ctypes.byref(t) for t in times)):
+            self.close()
+            raise ctypes.WinError(ctypes.get_last_error())
+        self.started = times[0].dwHighDateTime << 32 | times[0].dwLowDateTime
+        self.exit_code = None
+
+    def exited(self, timeout=10):
+        result = self.kernel.WaitForSingleObject(self.handle, int(timeout * 1000))
+        if result not in (0, 0x102):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if result != 0:
+            return False
+        code = wintypes.DWORD()
+        if not self.kernel.GetExitCodeProcess(self.handle, ctypes.byref(code)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        self.exit_code = code.value
+        return self.exit_code == 0
+
+    def close(self):
+        if self.handle:
+            self.kernel.CloseHandle(self.handle)
+            self.handle = None
 
 
 def direct_children(hwnd: int, win32gui: object, win32con: object) -> list[int]:
@@ -690,6 +741,7 @@ def _main(lease) -> int:
         raise RuntimeError("pywin32 is required in the active Windows environment") from exc
 
     shared: dict[str, object] = {}
+    word_process = []
     endnote_close_info: dict[str, object] | None = None
     style_selection: dict[str, object] | None = None
     handled_style_hwnd: int | None = None
@@ -745,12 +797,16 @@ def _main(lease) -> int:
         previous_alerts = None
         try:
             application = win32com.client.DispatchEx("Word.Application")
+            isolation.check()
             scratch = application.Documents.Add(Visible=False)
             pid = win32process.GetWindowThreadProcessId(scratch.Windows.Item(1).Hwnd)[1]
             if not pid or pid in existing_word_pids:
                 raise RuntimeError("Word COM did not open the candidate in a dedicated process")
             owned = True
             shared["word_pid"] = pid
+            receipt = WordProcessReceipt(pid)
+            word_process.append(receipt)
+            shared["word_started_filetime"] = receipt.started
             event("word_started", pid=pid)
             application.Visible = True
             previous_alerts = application.DisplayAlerts
@@ -806,7 +862,8 @@ def _main(lease) -> int:
                     event("style_layout", style=args.style)
                 elif previous_style != args.style and args.style_route == "layout":
                     raise RuntimeError("Native EN.Layout is absent or unrecognized; use the inspected dialog route")
-            com_call_with_retry(lambda: run_native_macro("ENFormatBibliography"), pythoncom)
+            # A rejected write may have reached the add-in. Never replay it blindly.
+            run_native_macro("ENFormatBibliography")
             shared["initial_format_returned"] = True
             active = application.ActiveDocument
             if Path(active.FullName).resolve() != source:
@@ -824,13 +881,9 @@ def _main(lease) -> int:
                         raise RuntimeError("Native EN.Layout is absent or unrecognized; use the inspected dialog route")
                     shared["style_route"] = "native_dialog"
                     shared["dialog_stage"] = True
-                    com_call_with_retry(
-                        lambda: run_native_macro("ENFormatBibliographyDlg"), pythoncom
-                    )
+                    run_native_macro("ENFormatBibliographyDlg")
                     shared["style_dialog_returned"] = True
-                    com_call_with_retry(
-                        lambda: run_native_macro("ENFormatBibliography"), pythoncom
-                    )
+                    run_native_macro("ENFormatBibliography")
                     shared["post_style_format_returned"] = True
             shared["com_report"] = save_if_complete(
                 document, candidate_output, expected, args.timeout, pythoncom, isolation
@@ -839,36 +892,39 @@ def _main(lease) -> int:
             event("candidate_saved")
         except Exception as exc:
             shared["error"] = f"{type(exc).__name__}: {exc}"
-            shared["needs_recovery"] = bool(shared.get("format_started") and not isolation.error)
+            shared["needs_attention"] = True
         finally:
             if scratch is not None:
                 try:
                     scratch.Close(False)
                 except Exception:
                     pass
-            if not shared.get("needs_recovery"):
+            if not shared.get("error") and not isolation.error:
                 if document is not None:
                     try:
                         document.Close(False)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        shared["word_close_error"] = f"{type(exc).__name__}: {exc}"
                 if owned and application is not None:
                     try:
                         if application.Documents.Count == 0:
                             application.Quit()
                         elif previous_alerts is not None:
                             application.DisplayAlerts = previous_alerts
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        shared["word_close_error"] = f"{type(exc).__name__}: {exc}"
             pythoncom.CoUninitialize()
 
     thread = threading.Thread(target=worker, daemon=True)
     recovery: dict[str, object] | None = None
+    word_close_info = {"cleanly_exited": False}
     try:
         isolation.check()
+        native_deadline = time.monotonic() + args.timeout
+        isolation.deadline = native_deadline
         thread.start()
         if args.style:
-            deadline = time.monotonic() + args.timeout
+            deadline = native_deadline
             while time.monotonic() < deadline and not shared.get("dialog_stage"):
                 if (
                     shared.get("error")
@@ -886,7 +942,7 @@ def _main(lease) -> int:
                 found = find_style_dialog(
                     int(shared["word_pid"]),
                     int(shared["document_hwnd"]),
-                    min(args.timeout, 60.0),
+                    max(0.0, min(native_deadline - time.monotonic(), 60.0)),
                     win32gui,
                     win32process,
                     win32con, isolation,
@@ -940,25 +996,25 @@ def _main(lease) -> int:
                             "after": after_combo,
                         }
 
-        join_deadline = time.monotonic() + args.timeout + 90.0
-        while thread.is_alive() and time.monotonic() < join_deadline:
+        while thread.is_alive() and time.monotonic() < native_deadline:
             record_unexpected_dialogs()
             thread.join(timeout=0.25)
-        if not candidate_output.exists() and shared.get("needs_recovery") and not thread.is_alive():
-            isolation.check()
-            try:
-                recovery = recover_running_document(
-                    source, candidate_output, expected, min(args.timeout, 90.0), int(shared["word_pid"]), isolation
-                )
-                shared["recovered"] = True
-            except Exception as exc:
-                recovery = {"status": "FAIL", "error": f"{type(exc).__name__}: {exc}"}
+        if thread.is_alive():
+            isolation.error = "Native formatting timed out; inspect this attempt before any further action"
+            shared["needs_attention"] = True
+        if word_process and not thread.is_alive():
+            receipt = word_process[0]
+            word_close_info.update(pid=receipt.pid, started_filetime=receipt.started)
+            word_close_info["cleanly_exited"] = bool(
+                not shared.get("error") and not shared.get("word_close_error") and receipt.exited()
+            )
+            word_close_info["exit_code"] = receipt.exit_code
         isolation.check()
     except Exception as exc:
         shared["session_error"] = f"{type(exc).__name__}: {exc}"
     finally:
         endnote_close_info = {"pid": endnote_info["pid"], "cleanly_exited": False}
-        if not thread.is_alive() and not isolation.error:
+        if not thread.is_alive() and not isolation.error and not shared.get("error") and word_close_info["cleanly_exited"]:
             try:
                 isolation.check()
                 endnote_close_info["cleanly_exited"] = target.close(timeout=15)
@@ -966,6 +1022,8 @@ def _main(lease) -> int:
                 endnote_close_info["error"] = f"{type(exc).__name__}: {exc}"
         if isolation.error:
             shared["isolation_error"] = isolation.error
+        for receipt in word_process:
+            receipt.close()
 
     after: dict[str, object] | None = None
     media_restore: dict[str, object] = {"status": "NOT_NEEDED"}
@@ -1018,7 +1076,10 @@ def _main(lease) -> int:
         and not shared.get("style_selection_error")
         and not shared.get("session_error")
         and not shared.get("isolation_error")
-        and (shared.get("saved") or shared.get("recovered"))
+        and not shared.get("error")
+        and not shared.get("word_close_error")
+        and shared.get("saved")
+        and word_close_info["cleanly_exited"]
         and endnote_close_info["cleanly_exited"]
     )
     if success:
@@ -1032,6 +1093,7 @@ def _main(lease) -> int:
         "preflight": preflight,
         "endnote_library": endnote_info,
         "endnote_close": endnote_close_info,
+        "word_close": word_close_info,
         "style_selection": style_selection,
         "worker": shared,
         "thread_alive": thread.is_alive(),
@@ -1039,7 +1101,7 @@ def _main(lease) -> int:
         "media_restore": media_restore,
         "verification": {
             "native_format": {"status": "PASS" if success and shared.get("saved") and not shared.get("error") else "FAIL"},
-            "native_recovery": {"status": "PASS" if success and shared.get("recovered") else "NOT_PERFORMED"},
+            "native_recovery": {"status": "NOT_PERFORMED", "policy": "failure_requires_review; no_automatic_recovery"},
             "native_reopen": {"status": "UNVERIFIED"},
             "native_roundtrip": {"status": "UNVERIFIED"},
             "visual_qa": {"status": "UNVERIFIED"},
