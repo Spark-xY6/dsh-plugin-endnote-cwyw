@@ -1,5 +1,20 @@
 # Third-party attribution
 
+## Community behavior evaluated for 0.9.0
+
+Focused search modes, author/year filtering and page-level retrieval were compared with
+[gokmengokhan/endnote-mcp](https://github.com/gokmengokhan/endnote-mcp), v1.5.0,
+commit `3285697ad8d327f01193f03fe9395b040479acc7` (AGPL-3.0-or-later).
+DSH implements these behaviors independently in its existing registry and FTS index;
+no source code or assets from that project are distributed in this bundle.
+The citation-management skill from
+[K-Dense-AI/scientific-agent-skills](https://github.com/K-Dense-AI/scientific-agent-skills),
+commit `06ce43d059369d7e1d7c3dad9f9df57c120f9368` (MIT), was also executed as a comparison.
+Its code is not bundled. Popularity and test limitations are recorded in the versioned
+validation report; neither attribution implies endorsement.
+
+## Existing native integration attribution
+
 The native-job coordination and existing-layout style route selectively draw on
 [felimet/endnote-for-word](https://github.com/felimet/endnote-for-word), version
 1.6.0, commit `a7153dcbe084f9910264db765702c3d699e14781`.

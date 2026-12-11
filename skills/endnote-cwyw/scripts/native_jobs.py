@@ -498,7 +498,7 @@ def serve(jobs: Jobs) -> None:
                     continue
                 method, params = request.get("method"), request.get("params", {})
                 if method == "initialize":
-                    result = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "endnote-cwyw-jobs", "version": "0.8.0"}}
+                    result = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "endnote-cwyw-jobs", "version": "0.9.0"}}
                 elif method == "ping":
                     result = {}
                 elif method == "tools/list":

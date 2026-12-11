@@ -350,6 +350,99 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(second["search_rows_updated"], 0)
         self.assertEqual(second["hits"][0]["card_status"], "NOT_AUTHORED")
 
+    def search_fixture(self):
+        registry.sync(self.config)
+        state = self.state()
+        template = copy.deepcopy(state["library"]["records"]["1"])
+        state["library"]["records"] = {}
+        for rid, title, author, year in [(1, "alpha beta gamma", "Lovelace", "2013"),
+                                         (2, "alpha noise beta", "Other", "2008"),
+                                         (3, "gamma alpha", "Lovelace", "")]:
+            record = copy.deepcopy(template)
+            record.update(record_id=rid, title=title, authors=[{"family": author, "given": "Ada"}],
+                          year=year, abstract="", keywords="", doi="", pmid="", trash_state=0)
+            state["library"]["records"][str(rid)] = record
+        return state
+
+    def test_search_modes_preserve_any_and_make_phrase_order_explicit(self):
+        state = self.search_fixture()
+        ids = lambda result: sorted(h["record_id"] for h in result["hits"])
+        self.assertEqual(ids(registry.search_cards(self.config, state, "beta gamma")), [1, 2, 3])
+        self.assertEqual(ids(registry.search_cards(self.config, state, "beta gamma", mode="all")), [1])
+        self.assertEqual(ids(registry.search_cards(self.config, state, "alpha beta", mode="phrase")), [1])
+        self.assertEqual(ids(registry.search_cards(self.config, state, "beta alpha", mode="phrase")), [])
+
+    def test_author_is_searchable_and_filter_precedes_limit(self):
+        state = self.search_fixture()
+        found = registry.search_cards(self.config, state, "Lovelace")
+        self.assertEqual(sorted(h["record_id"] for h in found["hits"]), [1, 3])
+        filtered = registry.search_cards(self.config, state, "alpha", author="Other", limit=1)
+        self.assertEqual([h["record_id"] for h in filtered["hits"]], [2])
+        self.assertEqual(filtered["excluded_by_filters"]["author"], 2)
+        self.assertEqual(filtered["matched_before_filters"], 3)
+        self.assertEqual(filtered["matched_after_filters"], 1)
+
+    def test_year_missing_is_visible_and_bounds_are_inclusive(self):
+        state = self.search_fixture()
+        result = registry.search_cards(self.config, state, "alpha", year_from=2013, year_to=2013)
+        self.assertEqual([h["record_id"] for h in result["hits"]], [1])
+        self.assertEqual(result["excluded_by_filters"]["year_missing_or_unrecognized"], 1)
+        self.assertEqual(result["excluded_by_filters"]["year_outside_range"], 1)
+        self.assertEqual(len(registry.search_cards(self.config, state, "alpha")["hits"]), 3)
+
+    def test_search_options_reject_invalid_values_and_treat_syntax_as_text(self):
+        state = self.search_fixture()
+        for kwargs in ({"limit": -1}, {"limit": 1001}, {"limit": True}, {"mode": "raw"},
+                       {"year_from": 2014, "year_to": 2013}, {"year_to": "2013"}, {"author": "***"}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                registry.search_cards(self.config, state, "alpha", **kwargs)
+        self.assertEqual(registry.search_cards(self.config, state, 'alpha " OR *', mode="phrase")["hits"], [])
+
+    def test_page_evidence_is_verbatim_and_stale_pdf_is_not_searchable(self):
+        pdf = self.make_pdf(2)
+        registry.sync(self.config)
+        _, source = self.source()
+        state = self.state()
+        result = registry.search_cards(self.config, state, "Evidence token lastpage2", mode="phrase")
+        evidence = result["hits"][0]["matched_evidence"][0]
+        self.assertEqual(evidence["physical_page"], 2)
+        page = source["pdfs"][0]["pages"][1]["text"]
+        self.assertEqual(evidence["excerpt"], page[evidence["excerpt_start"]:evidence["excerpt_end"]])
+        self.assertEqual(evidence["pdf_sha256"], registry.digest(pdf))
+        self.assertEqual(registry.search_cards(self.config, state, "lastpage2")["search_rows_updated"], 0)
+        pdf.write_bytes(b"changed fixture PDF; no longer the indexed source")
+        stale = registry.search_cards(self.config, state, "lastpage2")
+        self.assertEqual(stale["hits"], [])
+        self.assertGreater(stale["search_rows_updated"], 0)
+
+    def test_old_card_text_is_excluded_after_source_refresh(self):
+        self.make_pdf(2)
+        registry.sync(self.config)
+        _, source = self.source()
+        card = self.authored(source)
+        card["summary"] = "ObsoleteCardOnlyToken"
+        self.save_card(card)
+        self.assertEqual(len(registry.search_cards(self.config, self.state(), "ObsoleteCardOnlyToken")["hits"]), 1)
+        self.make_pdf(3)
+        self.source()
+        state = self.state()
+        self.assertEqual(registry.search_cards(self.config, state, "ObsoleteCardOnlyToken")["hits"], [])
+        fresh = registry.search_cards(self.config, state, "lastpage3")["hits"][0]
+        self.assertEqual(fresh["card_status"], "STALE")
+        self.assertEqual(fresh["matched_evidence"][0]["physical_page"], 3)
+
+    def test_existing_search_rows_rebuild_once_for_author_index(self):
+        state = self.search_fixture()
+        registry.search_cards(self.config, state, "alpha")
+        database = Path(self.config["index_dir"]) / "search.sqlite3"
+        with closing(sqlite3.connect(database)) as conn, conn:
+            conn.execute("UPDATE fingerprints SET hash='legacy-search-fingerprint'")
+        first = registry.search_cards(self.config, state, "Lovelace")
+        second = registry.search_cards(self.config, state, "Lovelace")
+        self.assertEqual(first["search_rows_updated"], 3)
+        self.assertEqual(second["search_rows_updated"], 0)
+        self.assertEqual(sorted(h["record_id"] for h in second["hits"]), [1, 3])
+
     def test_authored_fulltext_card_requires_all_pages_and_true_page_quote(self):
         self.make_pdf(2)
         registry.sync(self.config)
