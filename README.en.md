@@ -8,7 +8,15 @@ Handoff checks distinguish citation identity, available attachments, independent
 
 Keep one permanent project library and reusable local index. [Maintenance](skills/endnote-cwyw/references/persistent-library.md) protects actually cited IDs, otherwise selects the largest duplicate ID, retains verified replacement history and prepares missing-citation repairs. [Knowledge cards](skills/endnote-cwyw/references/knowledge-cards.md) use complete available full text; title/abstract cards are explicitly labelled fallbacks. Persistent local FTS5 search reuses unchanged rows. The optional [qualify profile](skills/endnote-cwyw/references/qualify-citations.md) asks once and defaults to postponing display-only polishing until the final version. The [interface map](skills/endnote-cwyw/references/interface-map.md) separates verified automation from UI fallback.
 
-## 0.8.0: queued native import and a closed CWYW acceptance loop
+## 0.9.0: focused retrieval, page evidence and failure pauses
+
+The existing persistent index now supports author names, optional `any/all/phrase` matching, author/year filters before limiting results, and verbatim locations with physical PDF pages and source hashes. Broad `any` search remains the default. Stale PDF sources and outdated authored cards are excluded from current evidence. Failed native formatting is not automatically retried or recovered as success; publishing requires verified normal shutdown of the original Word process and a saved-file audit.
+
+This version passed **217 Python and two DSH tests**, plus a real Word 2→1→2 citation loop and final read-only reopen/PDF export. Three stages passed independent frozen-library identity and image preservation checks. Eight predefined exact retrieval tasks improved from 0/8 in 0.8.0 to 8/8; this is a narrow added-capability benchmark, not a claim that prior search was unusable. A separate community-built document displayed normal citation numbers but contained an invalid record ID; publication was blocked.
+
+[Versioned validation and limitations](docs/native-v090-validation.md). Large-library performance, human usability, broad model comparisons and a new live native-import run were not tested. Source-parser upgrades may require source refresh and renewed card review. Already submitted COM calls cannot be forcibly cancelled by the timeout. Package validation and actual app installation are reported separately.
+
+## 0.8.0 history: queued native import and a closed CWYW acceptance loop
 
 The existing bibliography importer now uses `endnote_submit_import` in the same persistent MCP queue as Word formatting, with shared job states, frozen inputs and interruption recovery. Candidate acceptance cross-binds the `.Data` tree, ENW input, before/readback snapshots, live database and input-to-new-ID mapping. The shared import path also compares every existing active and Trash row. Persistent-index writes now use a real OS byte lock, tested with a second Python process.
 

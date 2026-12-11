@@ -780,10 +780,57 @@ def search_tokens(value):
     return " ".join(re.findall(r"[a-z0-9]+|[\u4e00-\u9fff]", value.casefold()))
 
 
-def search_cards(config, state, query, limit=10):
+def page_matches(source, query, mode, limit=3):
+    """Return bounded verbatim page excerpts, never synthesized support claims."""
+    terms = search_tokens(query).split()
+    phrase = " ".join(terms)
+    found = []
+    for pdf in source["pdfs"]:
+        for page in pdf["pages"]:
+            content = page["text"]
+            tokens = list(re.finditer(r"[a-z0-9]+|[\u4e00-\u9fff]", content, re.IGNORECASE))
+            values = [m.group().casefold() for m in tokens]
+            positions = [i for i, value in enumerate(values) if value in terms]
+            if mode == "phrase":
+                positions = [i for i in positions if " ".join(values[i:i + len(terms)]) == phrase]
+            if not positions:
+                continue
+            start = max(0, tokens[positions[0]].start() - 90)
+            end = min(len(content), start + 360)
+            found.append({"kind": "pdf_page", "pdf_path": pdf["path"], "pdf_sha256": pdf["sha256"],
+                          "physical_page": page["page"], "excerpt": content[start:end],
+                          "excerpt_start": start, "excerpt_end": end,
+                          "matched_terms": sorted(set(values) & set(terms)),
+                          "query_phrase_on_page": mode == "phrase"})
+            if len(found) == limit:
+                return found
+    return found
+
+
+def search_cards(config, state, query, limit=10, *, mode="any", author=None, year_from=None, year_to=None):
+    """Reuse the existing index; exact matching/filtering is opt-in."""
+    if mode not in {"any", "all", "phrase"}:
+        raise ValueError("Search mode must be any, all or phrase")
+    if type(limit) is not int or not 1 <= limit <= 1000:
+        raise ValueError("Search limit must be between 1 and 1000")
+    for year in (year_from, year_to):
+        if year is not None and (type(year) is not int or not 1 <= year <= 9999):
+            raise ValueError("Search year bounds must be integers from 1 to 9999")
+    if year_from is not None and year_to is not None and year_from > year_to:
+        raise ValueError("Search year range is reversed")
+    terms = search_tokens(query).split()
+    if not terms:
+        raise ValueError("Query has no searchable terms")
+    author_terms = search_tokens(author).split() if author is not None else []
+    if author is not None and not author_terms:
+        raise ValueError("Author filter has no searchable terms")
+    unique_terms = sorted(set(terms))
+    match = ('"' + ' '.join(terms) + '"') if mode == "phrase" else (" AND " if mode == "all" else " OR ").join(
+        '"' + term + '"' for term in unique_terms)
     index = Path(config["index_dir"])
     path = index / "search.sqlite3"
     updated = 0
+    sources = {}
     with locked(index), closing(sqlite3.connect(path)) as conn, conn:
         conn.execute("CREATE TABLE IF NOT EXISTS fingerprints (rid TEXT PRIMARY KEY, hash TEXT)")
         conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS papers USING fts5(rid UNINDEXED,title,body)")
@@ -797,16 +844,20 @@ def search_cards(config, state, query, limit=10):
             card = state.get("knowledge_cards", {}).get(rid)
             source_path = state.get("card_sources", {}).get(rid)
             inherited = [old for old, new in state.get("card_aliases", {}).items() if new == rid]
-            fingerprint = signature([basis_hash(record), card, source_path,
+            source = load_card_source(source_path) if source_path and Path(source_path).is_file() else None
+            source_current = bool(source and source_is_current(state, source))
+            sources[rid] = (source, source_current)
+            fingerprint = signature(["search/2", basis_hash(record), card, source_path, source_current,
                                      [state.get("knowledge_cards", {}).get(old) for old in inherited]])
             if stored.get(rid) == fingerprint:
                 continue
-            source = load_card_source(source_path) if source_path and Path(source_path).is_file() else None
             body = " ".join(text(record.get(k)) for k in ("doi", "pmid", "abstract", "keywords"))
-            if card and source and card["basis_sha256"] == basis_hash(record):
+            body += " " + " ".join(" ".join(a.values()) for a in record["authors"])
+            if (card and source_current and card["basis_sha256"] == basis_hash(record)
+                    and card["source_sha256"] == source["source_sha256"]):
                 body += " " + " ".join(card["topics"]) + " " + " ".join(card[k] for k in
                             ("summary", "research_question", "methods", "main_findings", "limitations", "citation_uses"))
-            if source and source["basis_sha256"] == basis_hash(record):
+            if source_current:
                 body += " " + " ".join(p["text"] for pdf in source["pdfs"] for p in pdf["pages"])
             for old in inherited:
                 historical = state.get("knowledge_cards", {}).get(old)
@@ -816,27 +867,46 @@ def search_cards(config, state, query, limit=10):
             conn.execute("INSERT INTO papers VALUES (?,?,?)", (rid, search_tokens(record["title"]), search_tokens(body)))
             conn.execute("INSERT OR REPLACE INTO fingerprints VALUES (?,?)", (rid, fingerprint))
             updated += 1
-        terms = sorted(set(search_tokens(query).split()))
-        if not terms:
-            raise ValueError("Query has no searchable terms")
-        match = " OR ".join('"' + term + '"' for term in terms)
-        ranked = list(conn.execute("SELECT rid,bm25(papers,0,3,1) FROM papers WHERE papers MATCH ? ORDER BY 2 LIMIT ?", (match, limit)))
-    hits = []
+        ranked = list(conn.execute("SELECT rid,bm25(papers,0,3,1) FROM papers WHERE papers MATCH ? ORDER BY 2,rid", (match,)))
+    eligible = []
+    excluded = {"author": 0, "year_missing_or_unrecognized": 0, "year_outside_range": 0}
     for rid, score in ranked:
+        record = state["library"]["records"][rid]
+        author_values = [set(search_tokens(" ".join(a.values())).split()) for a in record["authors"]]
+        if author_terms and not any(set(author_terms) <= values for values in author_values):
+            excluded["author"] += 1
+            continue
+        if year_from is not None or year_to is not None:
+            if not re.fullmatch(r"[0-9]{4}", record["year"]):
+                excluded["year_missing_or_unrecognized"] += 1
+                continue
+            year = int(record["year"])
+            if (year_from is not None and year < year_from) or (year_to is not None and year > year_to):
+                excluded["year_outside_range"] += 1
+                continue
+        eligible.append((rid, score))
+    hits = []
+    for rid, score in eligible[:limit]:
         record = state["library"]["records"][rid]
         card = state.get("knowledge_cards", {}).get(rid)
         source_path = state.get("card_sources", {}).get(rid)
-        source = load_card_source(source_path) if source_path and Path(source_path).is_file() else None
-        current = bool(card and source and card["source_sha256"] == source["source_sha256"] and source_is_current(state, source))
+        source, source_current = sources[rid]
+        current = bool(card and source_current and card["source_sha256"] == source["source_sha256"])
         hits.append({"record_id": int(rid), "title": record["title"], "doi": record["doi"], "score": -score,
+                     "authors": record["authors"], "year": record["year"],
                      "basis_sha256": basis_hash(record), "card_status": "CURRENT" if current else "STALE" if card else "NOT_AUTHORED",
                      "basis_kind": card["basis_kind"] if current else "metadata_search_only",
                      "summary": card["summary"] if current else None, "abstract_excerpt": record["abstract"][:600],
                      "topics": card["topics"] if current else record["keywords"], "card_source": source and source_path,
+                     "matched_evidence": page_matches(source, query, mode) if source_current else [],
+                     "evidence_scope": "verbatim_text_location_only; read_page_context_before_citing",
                      "inherited_card_ids_for_review": [old for old, new in state.get("card_aliases", {}).items() if new == rid],
                      "used_in": sorted(path for path, doc in state["documents"].items() if any(
                          row["original_id"] == int(rid) and row["library_ids"] == [state["library"]["library_id"]] for row in doc["citations"]))})
     return {"retrieval": "persistent_SQLite_FTS5_BM25_fulltext_and_authored_topics; no_embedding_service", "query": query,
+            "query_mode": mode, "filters": {"author": author, "year_from": year_from, "year_to": year_to},
+            "matched_before_filters": len(ranked), "matched_after_filters": len(eligible),
+            "excluded_by_filters": excluded, "returned": len(hits), "limit": limit,
             "search_rows_updated": updated, "freshness": "cached_snapshot; revalidate library identity and source before actual citation", "hits": hits}
 
 
@@ -882,6 +952,11 @@ def main(argv=None):
     parser.add_argument("--output", type=Path)
     parser.add_argument("--docx", type=Path)
     parser.add_argument("--query")
+    parser.add_argument("--match", dest="search_mode", choices=["any", "all", "phrase"], default="any")
+    parser.add_argument("--author")
+    parser.add_argument("--year-from", type=int)
+    parser.add_argument("--year-to", type=int)
+    parser.add_argument("--limit", type=int, default=10)
     parser.add_argument("--record-id", type=int)
     parser.add_argument("--pdf", type=Path)
     parser.add_argument("--card", type=Path)
@@ -942,7 +1017,8 @@ def main(argv=None):
                 else:
                     if not args.query or not args.query.strip():
                         raise ValueError("search needs --query")
-                    result = search_cards(config, state, args.query)
+                    result = search_cards(config, state, args.query, limit=args.limit, mode=args.search_mode,
+                                          author=args.author, year_from=args.year_from, year_to=args.year_to)
         if args.output and args.command != "prepare-repair":
             write_json(args.output, result)
         print(json.dumps(result, ensure_ascii=False, indent=2))
