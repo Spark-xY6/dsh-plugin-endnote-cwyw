@@ -75,7 +75,28 @@ class FormatWindowTests(unittest.TestCase):
     def test_requested_style_is_set_before_first_native_macro(self):
         self.run_simulated_format(foreign_during_macro=False, close_ok=True, style="Author-Date")
 
-    def run_simulated_format(self, *, foreign_during_macro, close_ok, style=None):
+    def test_macro_error_is_not_recovered_or_published(self):
+        self.run_simulated_format(foreign_during_macro=False, close_ok=True, macro_error=True)
+
+    def test_word_process_must_exit_before_publication(self):
+        self.run_simulated_format(foreign_during_macro=False, close_ok=True, word_exited=False)
+
+    def test_word_close_error_is_not_hidden(self):
+        self.run_simulated_format(foreign_during_macro=False, close_ok=True, word_close_error=True)
+
+    def test_deadline_crossed_during_ownership_check_stops_next_action(self):
+        target = Mock()
+        isolation = formatter.FormatIsolation(target)
+        isolation.deadline = 1.0
+        with patch.object(formatter.time, "monotonic", side_effect=[0.0, 2.0]):
+            with self.assertRaisesRegex(RuntimeError, "timed out"):
+                isolation.check()
+        target.require_exclusive.assert_called_once()
+        with self.assertRaisesRegex(RuntimeError, "timed out"):
+            isolation.check()
+
+    def run_simulated_format(self, *, foreign_during_macro, close_ok, style=None,
+                             macro_error=False, word_exited=True, word_close_error=False):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             stack.enter_context(patch("native_session.NativeLease", return_value=Mock()))
             root = Path(tmp).resolve()
@@ -94,6 +115,12 @@ class FormatWindowTests(unittest.TestCase):
             app.Documents.Open.return_value = doc
             app.Documents.Count = 0
             app.Documents.Add.return_value.Windows.Item.return_value.Hwnd = 99
+            if word_close_error:
+                doc.Close.side_effect = RuntimeError("simulated Word close failure")
+            receipt = Mock(pid=101, started=12345, exit_code=0 if word_exited else None)
+            receipt.exited.return_value = word_exited
+            stack.enter_context(patch.object(formatter, "WordProcessReceipt", return_value=receipt))
+            recover = stack.enter_context(patch.object(formatter, "recover_running_document"))
             target = Mock()
             windows_of_owned_pid = [10]
 
@@ -110,6 +137,10 @@ class FormatWindowTests(unittest.TestCase):
                     self.assertEqual(formatter.document_style(doc), style)
                 if foreign_during_macro:
                     windows_of_owned_pid.append(20)
+                if macro_error:
+                    error = RuntimeError("simulated RPC rejected after macro dispatch")
+                    error.hresult = formatter.RPC_E_CALL_REJECTED
+                    raise error
 
             app.Run.side_effect = run_macro
             staged = []
@@ -142,13 +173,23 @@ class FormatWindowTests(unittest.TestCase):
                 result = formatter.main()
             detail = json.loads(report.read_text(encoding="utf-8"))
             self.assertEqual(source.read_bytes(), b"frozen source")
-            self.assertEqual(bool(output.exists()), close_ok and not foreign_during_macro)
+            expected_success = close_ok and not foreign_during_macro and not macro_error and word_exited and not word_close_error
+            self.assertEqual(bool(output.exists()), expected_success)
             self.assertEqual(result, 0 if output.exists() else 1)
             if foreign_during_macro:
                 self.assertIn("Second library", detail["worker"]["isolation_error"])
                 self.assertEqual(windows_of_owned_pid, [10, 20])
                 self.assertEqual(staged, [])
                 target.close.assert_not_called()
+            elif macro_error or not word_exited or word_close_error:
+                target.close.assert_not_called()
+                recover.assert_not_called()
+                if macro_error:
+                    app.Run.assert_called_once()
+                    doc.Close.assert_not_called()
+                    self.assertEqual(staged, [])
+                if word_close_error:
+                    self.assertIn("simulated Word close failure", detail["worker"]["word_close_error"])
             else:
                 target.close.assert_called_once()
                 if close_ok:
