@@ -8,7 +8,15 @@ Handoff checks distinguish citation identity, available attachments, independent
 
 Keep one permanent project library and reusable local index. [Maintenance](skills/endnote-cwyw/references/persistent-library.md) protects actually cited IDs, otherwise selects the largest duplicate ID, retains verified replacement history and prepares missing-citation repairs. [Knowledge cards](skills/endnote-cwyw/references/knowledge-cards.md) use complete available full text; title/abstract cards are explicitly labelled fallbacks. Persistent local FTS5 search reuses unchanged rows. The optional [qualify profile](skills/endnote-cwyw/references/qualify-citations.md) asks once and defaults to postponing display-only polishing until the final version. The [interface map](skills/endnote-cwyw/references/interface-map.md) separates verified automation from UI fallback.
 
-## 0.9.0: focused retrieval, page evidence and failure pauses
+## 0.10.0 adds Word and EndNote on macOS
+
+Both skills can now import missing journal articles into a library copy, retain internal PDF attachments and format citations through the official Cite While You Write add-in on Mac. Word saves and reopens the document, then the plugin checks the library binding, record IDs and style. The Annotated audit now distinguishes abstracts from additional references.
+
+Read the [Mac guide](skills/endnote-cwyw/references/macos-cwyw-workflow.md) for permissions and commands. Close other documents and libraries first. Verify the library, record number and metadata if Word prompts for a match. Inspect an interrupted job before continuing. The research plugin and the vendor add-in have independent versions.
+
+Tested with sample copies on Word 16.110.2 and EndNote 2025.4.1 for Mac, including APA 7th, Annotated, Nature, PDF-backed additions, reuse and reopen. Other versions, complex pagination and Windows desktop actions were outside this Mac session.
+
+## 0.9.0 history
 
 The existing persistent index now supports author names, optional `any/all/phrase` matching, author/year filters before limiting results, and verbatim locations with physical PDF pages and source hashes. Broad `any` search remains the default. Stale PDF sources and outdated authored cards are excluded from current evidence. Failed native formatting is not automatically retried or recovered as success; publishing requires verified normal shutdown of the original Word process and a saved-file audit.
 
@@ -67,10 +75,18 @@ Reports separate structure, identity, media preservation, native formatting, reo
 
 ## Use it
 
-Native import and formatting require Microsoft Word for Windows, EndNote Desktop and a compatible Python environment. The source version is 0.9.0. Run `npm pack` in the repository root, then install the resulting package with the command below. For a prebuilt package from the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases), use the filename you downloaded.
+Native import and formatting require macOS or Windows, Microsoft Word, EndNote Desktop, the official CWYW add-in and a compatible Python environment. The source version is 0.10.0. Run `npm pack` in the repository root, then install the resulting package with the command below. For a prebuilt package from the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases), use the filename you downloaded.
+
+**macOS**
+
+```zsh
+dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.10.0.tgz"
+```
+
+**Windows**
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.9.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.10.0.tgz').Path
 ```
 
 Give your assistant the manuscript, PDF folder and `.enl` path. Save and close EndNote normally before native library operations. Read-only file checks do not launch Office.

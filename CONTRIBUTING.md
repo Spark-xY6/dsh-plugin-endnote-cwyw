@@ -4,8 +4,10 @@ Small, reproducible cases help most. Good first contributions include a citation
 
 1. Fork the repository and create a topic branch. Keep both skill directories adjacent.
 2. Build a minimal synthetic example. For metadata, use invented records or a published DOI and your own example sentence. Describe the Word, EndNote, DSH and runtime versions, observed result, and expected result.
-3. Run the checks below from the repository root on Windows. For changes to native import or formatting, also follow the licensed desktop recipe and report the citation and bibliography counts after each edit. Linux/macOS contributors can run the DSH package tests with Node.
+3. Run the checks below from the repository root on macOS or Windows. For changes to native import or formatting, also follow the licensed desktop recipe and report the citation and bibliography counts after each edit. Linux/macOS contributors can run the DSH package tests with Node.
 4. Open a pull request with the regression case, fix and test results. State which desktop versions were actually exercised. Changes that relax record matching should include both a true duplicate and a similar-looking distinct publication.
+
+On macOS use a verified Python 3.10+ environment and the same Node checks. Run `python -B -m unittest discover -s tests -p "test_*.py" -v`. Use a physical temporary directory path outside the checkout. Follow the [Mac workflow](skills/endnote-cwyw/references/macos-cwyw-workflow.md) separately on licensed test copies. Offline tests never require live Office applications.
 
 ```powershell
 npm ci --ignore-scripts

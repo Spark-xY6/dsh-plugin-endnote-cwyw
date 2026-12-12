@@ -4,7 +4,7 @@ If the model lacks reliable computer-use, use [manual handoff and resumption](..
 
 ## Run the authorized update
 
-Use Windows PowerShell and the configured conda `base` environment. Run from the `cite-from-pdfs` skill directory, using absolute paths for inputs and fresh destinations. Substitute real paths for each angle-bracket placeholder. If the conda launcher cannot start, verify the base interpreter's executable and prefix before using its absolute path; do not switch to an arbitrary system Python.
+For macOS, use the [Mac workflow](../../endnote-cwyw/references/macos-cwyw-workflow.md) and its zsh examples. The following commands use Windows PowerShell and the configured conda `base` environment. Run from the `cite-from-pdfs` skill directory, using absolute paths for inputs and fresh destinations. Substitute real paths for each angle-bracket placeholder. If the conda launcher cannot start, verify the base interpreter's executable and prefix before using its absolute path; do not switch to an arbitrary system Python.
 
 ```powershell
 conda run -n base python -X utf8 scripts\index_pdf_folder.py index --pdf-dir <pdfs> --enl <old.enl> --work-dir <index-work> --output <catalog.json>

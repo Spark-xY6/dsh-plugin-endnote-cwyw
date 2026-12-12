@@ -1,4 +1,6 @@
-# Windows EndNote interface map
+# EndNote interface map
+
+On macOS follow the [Mac workflow](macos-cwyw-workflow.md). The Windows interfaces below describe the COM backend.
 
 Use the existing tested surface rather than rediscovering controls on every task. This is an implementation inventory, not a claim that a complete public EndNote CRUD API has been discovered.
 

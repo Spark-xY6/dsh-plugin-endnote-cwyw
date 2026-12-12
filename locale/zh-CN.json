@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "EndNote 引文与跨库交接助手",
-    "description": "合作者异库交接不断链：按真实题录重绑错位记录号、随副本库挂齐全文 PDF 附件；动库前先预览 PDF 原页摘录，并在独立副本交付 Word 真 EndNote 活引文。",
+    "description": "支持 macOS 和 Windows。核对跨库文献和 PDF 原页，在副本中添加附件，生成可在 Word 中继续编辑的 EndNote 引文。",
     "detail": "README.md"
   }
 }

@@ -49,6 +49,13 @@ test('Cordis mounts both skills, reads packaged bodies and removes them on unloa
         assert.ok((await stat(join(base, 'scripts', script))).isFile());
         const raw = await readFile(loaded.path, 'utf8');
         assert.ok(loaded.content.startsWith('# '));
+        assert.match(loaded.content, /macos-cwyw-workflow\.md/u);
+        if (skill === 'endnote-cwyw') {
+          for (const file of ['macos_cwyw.py', 'macos_word.py', 'macos_import.py']) {
+            assert.ok((await stat(join(base, 'scripts', file))).isFile());
+          }
+          assert.ok((await stat(join(base, 'references', 'macos-cwyw-workflow.md'))).isFile());
+        }
         assert.ok(raw.trimEnd().endsWith(loaded.content));
       }
       assert.equal(await ctx.skills.get('unknown-skill', options), undefined);
