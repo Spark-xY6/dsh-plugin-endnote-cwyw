@@ -52,7 +52,7 @@ class SharedSyncIntegrityTests(unittest.TestCase):
         work = self.root / "audit"
         work.mkdir()
 
-        def fake_import(candidate_enl, enw, timeout):
+        def fake_import(candidate_enl, enw, timeout, *, frozen_delta):
             database = candidate_enl.with_suffix(".Data") / "sdb/sdb.eni"
             with closing(sqlite3.connect(database)) as connection, connection:
                 if restore_as_new:
@@ -95,7 +95,7 @@ class SharedSyncIntegrityTests(unittest.TestCase):
         work = self.root / "audit"
         work.mkdir()
 
-        def tamper(candidate_enl, enw, timeout):
+        def tamper(candidate_enl, enw, timeout, *, frozen_delta):
             enw.write_bytes(b"tampered native input")
             return {"cleanly_closed": True, "method": "synthetic-double"}
 

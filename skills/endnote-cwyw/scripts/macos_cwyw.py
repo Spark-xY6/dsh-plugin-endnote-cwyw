@@ -169,6 +169,25 @@ tell application id "com.ThomsonResearchSoft.EndNote" to return count of documen
 """
 
 
+def require_idle():
+    # On macOS both applications may remain running without open documents.
+    result = apple("""
+if application id "com.microsoft.Word" is running then
+ tell application id "com.microsoft.Word"
+  if (count documents) is not 0 then error "Close open Word documents first"
+ end tell
+end if
+if application id "com.ThomsonResearchSoft.EndNote" is running then
+ tell application id "com.ThomsonResearchSoft.EndNote"
+  if (count documents) is not 0 then error "Close open EndNote libraries first"
+ end tell
+end if
+return "idle"
+""")
+    if result != "idle":
+        raise RuntimeError("Desktop is not idle")
+
+
 class Library:
     """Lease is owned by the calling queue/formatter. Failed operations are never retried."""
     def __init__(self, path, timeout):

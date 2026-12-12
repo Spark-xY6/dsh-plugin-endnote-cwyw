@@ -470,13 +470,17 @@ def _is_import_progress(hwnd, title):
     return sorted(visible) == [("Button", 2, "Cancel"), ("msctls_progress32", 3000, "")]
 
 
-def run_endnote_import(enl_path: Path, enw_path: Path, timeout: float = 40.0) -> dict[str, object]:
+def run_endnote_import(enl_path: Path, enw_path: Path, timeout: float = 40.0, *, frozen_delta=None) -> dict[str, object]:
     from native_session import NativeLease
     lease = NativeLease("import")
     lease.acquire()
     result = None
     try:
-        result = _run_endnote_import(enl_path, enw_path, timeout)
+        if sys.platform == "darwin":
+            from macos_import import import_mac
+            result = import_mac(enl_path, enw_path, timeout, frozen_delta)
+        else:
+            result = _run_endnote_import(enl_path, enw_path, timeout)
         return result
     finally:
         lease.finish(bool(result and result.get("cleanly_closed")), "Inspect candidate import result before retrying")
@@ -601,7 +605,7 @@ def sync_candidate(source, candidate_dir, items, work_dir, preferred=(), expecte
             raise ValueError("import_timeout must be between 5 and 1800 seconds")
         # The lease denies write/delete sharing while EndNote reads the frozen file.
         with import_file_read_lease(enw):
-            import_info = run_endnote_import(candidate, enw, import_timeout)
+            import_info = run_endnote_import(candidate, enw, import_timeout, frozen_delta=delta_bytes)
         if sha256_file(enw).casefold() != actual_delta_sha256.casefold():
             raise RuntimeError("Delta ENW changed during native import; candidate requires review")
         if not import_info["cleanly_closed"]:

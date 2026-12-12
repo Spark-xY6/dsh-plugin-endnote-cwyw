@@ -37,6 +37,20 @@ class MacTests(unittest.TestCase):
             run.return_value = SimpleNamespace(stdout="p3\ncmdworker_shared\nf3\nar\n", stderr="", returncode=1)
             _common.require_closed_pair(self.enl)
 
+    def test_only_retry_a_read_only_probe_never_a_writer_or_endnote(self):
+        reader = SimpleNamespace(stdout="p2\ncQuickLook\nf2\nar\n", stderr="", returncode=1)
+        closed = SimpleNamespace(stdout="", stderr="", returncode=1)
+        with patch.object(sys, "platform", "darwin"), patch.object(subprocess, "run") as run:
+            run.side_effect = [reader, closed]
+            _common.require_closed_pair(self.enl)
+            self.assertEqual(run.call_count, 2)
+            for holder in ("cEndNote 2025\nf1\nar", "cTest\nf1\naw", "cTest\nf1\nau"):
+                run.reset_mock()
+                run.side_effect = [SimpleNamespace(stdout="p1\n" + holder + "\n", stderr="", returncode=1)]
+                with self.assertRaises(RuntimeError):
+                    _common.require_closed_pair(self.enl)
+                self.assertEqual(run.call_count, 1)
+
     def test_path_data_cannot_change_script(self):
         with patch.object(subprocess, "run", return_value=SimpleNamespace(stdout="matched\n", returncode=0)) as run:
             self.assertEqual(mac.apple(mac._WINDOW, self.enl), "matched")

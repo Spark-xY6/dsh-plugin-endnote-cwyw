@@ -155,6 +155,8 @@ def apply(args, work, stage):
         "--style", style, "--expect-main", str(len(expected_positions)),
         "--expect-references", str(len(record_ids)), "--expect-record-ids", ",".join(map(str, record_ids)),
         "--expected-source-sha256", native_hash,
+        "--expected-library-sha256", sha256_file(candidate),
+        "--expected-database-sha256", sha256_file(before_format),
         "--timeout", str(args.timeout), "--report", str(work / "format.json"),
     ]
     if require_superscript:
@@ -275,7 +277,8 @@ def finalize(work, ready):
             "embedded_media_preserved": "PASS",
             "native_format": report.get("verification", {}).get("native_format", {}).get("status", "UNVERIFIED"),
             "native_recovery": report.get("verification", {}).get("native_recovery", {}).get("status", "UNVERIFIED"),
-            "native_reopen": "UNVERIFIED",
+            "native_reopen": (report.get("verification", {}).get("native_reopen", {}).get("status", "UNVERIFIED")
+                              if report["output_sha256"] == sha256_file(final_docx) else "UNVERIFIED"),
             "native_delete_refresh_reinsert": "UNVERIFIED",
             "visual_pagination": "UNVERIFIED",
             "preexisting_attachment_availability": "UNVERIFIED",

@@ -717,8 +717,11 @@ def _main(lease) -> int:
         return 1
     if args.enl is None:
         raise ValueError("Supply --enl with the candidate library path for native Word formatting.")
+    if sys.platform == "darwin":
+        from macos_word import format_mac
+        return format_mac(args, lease, preflight, source, output, report_path)
     if sys.platform != "win32":
-        raise RuntimeError("EndNote CWYW automation requires native Windows")
+        raise RuntimeError("Native CWYW requires macOS or Windows")
     from native_session import event, installed_styles
     if args.style and args.style_route != "dialog":
         styles = installed_styles()

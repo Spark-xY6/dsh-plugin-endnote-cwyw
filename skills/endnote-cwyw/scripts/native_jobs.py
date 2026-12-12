@@ -410,7 +410,10 @@ class Jobs:
         reviewed_startup_ids = set(startup_review_job_ids)
         with NativeMutex(timeout=1):
             if desktop_state()["processes"]:
-                raise RuntimeError("Save and close Word/EndNote normally first; no review clearance was written")
+                if sys.platform != "darwin":
+                    raise RuntimeError("Save and close Word/EndNote normally first; no review clearance was written")
+                from macos_cwyw import require_idle
+                require_idle()
             operation = self.root / "desktop-operation.json"
             if operation.exists():
                 previous = json.loads(operation.read_text(encoding="utf-8"))
