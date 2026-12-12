@@ -148,6 +148,23 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(result["verification"]["reference_identity"]["checked_citations"], 1)
         self.assertEqual(frozen.read_bytes(), before)
 
+    def test_annotated_requires_distinct_visible_records_not_paragraphs(self):
+        citation = field("ADDIN EN.CITE", "Example", data=metadata())
+        def count(lines):
+            entries = field("ADDIN EN.REFLIST", "References").replace(
+                'References</w:t>', 'References</w:t>' +
+                ''.join('</w:r></w:p><w:p><w:r><w:t>' + escape(line) + '</w:t>' for line in lines))
+            xml = f'<w:document xmlns:w="{W}"><w:body>{citation * 2}{entries}</w:body></w:document>'
+            return parse_fields(xml.encode(), style="Annotated")
+
+        entry = f'Example, A. (2024). "{TITLE}." Journal.'
+        info = count([entry, "First abstract paragraph.", "Continued."])
+        self.assertEqual(info["bibliography_entry_count"], 1)
+        self.assertEqual(info["bibliography_paragraph_count"], 3)
+        self.assertIsNone(count(["Unrelated text"])["bibliography_entry_count"])
+        self.assertIsNone(count([entry, entry])["bibliography_entry_count"])
+        self.assertIsNone(count([entry, "Other (2024). Uncited title."])["bibliography_entry_count"])
+
     def test_same_id_other_identity_foreign_library_and_trash_fail(self):
         cases = (
             ("other-work", {"title": "A different work on historical pottery", "doi": "10.5555/demo-b"}),

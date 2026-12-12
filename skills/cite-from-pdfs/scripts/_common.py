@@ -10,7 +10,6 @@ import shutil
 import sqlite3
 import tempfile
 import unicodedata
-import winreg
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -168,6 +167,7 @@ def tokenize_scientific(value: str) -> list[str]:
 
 
 def resolve_endnote_exe() -> Path:
+    import winreg
     queries = [
         (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\EndNote.exe"),
         (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\EndNote.exe"),
@@ -271,7 +271,13 @@ def write_json_atomic(path: Path, value, *, overwrite=False):
             temporary.unlink()
             raise
     try:
-        temporary.replace(path) if overwrite else temporary.rename(path)
+        if overwrite:
+            temporary.replace(path)
+        elif os.name == "nt":
+            temporary.rename(path)
+        else:
+            # POSIX rename replaces an existing destination, even after a raced pre-check.
+            os.link(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 

@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "pywin32>=306",
+#     "pywin32>=306 ; sys_platform == 'win32'",
 # ]
 # ///
 
