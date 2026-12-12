@@ -67,10 +67,10 @@ Reports separate structure, identity, media preservation, native formatting, reo
 
 ## Use it
 
-Native import and formatting require Windows Microsoft Word, EndNote Desktop and a compatible Python environment. The source version is 0.8.0; run `npm pack` in the repository root to build a local package. Versioned installers, standalone skills and checksums are listed on the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases). Install the package actually built or downloaded:
+Native import and formatting require Microsoft Word for Windows, EndNote Desktop and a compatible Python environment. The source version is 0.9.0. Run `npm pack` in the repository root, then install the resulting package with the command below. For a prebuilt package from the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases), use the filename you downloaded.
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.8.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.9.0.tgz').Path
 ```
 
 Give your assistant the manuscript, PDF folder and `.enl` path. Save and close EndNote normally before native library operations. Read-only file checks do not launch Office.
