@@ -1,4 +1,4 @@
-"""Shared, fail-closed Windows CWYW lease and read-only desktop diagnostics.
+"""Shared, fail-closed CWYW lease and read-only desktop diagnostics.
 
 Queue/lock design informed by felimet/endnote-for-word v1.6.0 (MIT).
 This implementation keeps an interrupted operation on disk and never kills Office.
@@ -24,6 +24,8 @@ def state_root() -> Path:
         root = Path(override)
         if not root.is_absolute():
             raise ValueError("ENDNOTE_CWYW_STATE_DIR must be absolute and shared by all clients")
+    elif sys.platform == "darwin":
+        root = Path.home() / "Library/Application Support/EndNoteCWYW"
     else:
         base = os.environ.get("LOCALAPPDATA")
         if not base:
@@ -32,7 +34,7 @@ def state_root() -> Path:
     root = root.resolve()
     if any(part.casefold().endswith(".data") or part.casefold() in {"skills", "scripts", "src", "bin", "codings"} for part in root.parts):
         raise ValueError("Store native state outside skill/code folders and EndNote .Data")
-    root.mkdir(parents=True, exist_ok=True)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
     return root.resolve()
 
 
@@ -67,8 +69,28 @@ class NativeMutex:
         self.timeout, self.handle, self.held = timeout, None, False
 
     def __enter__(self):
+        if sys.platform == "darwin":
+            import fcntl
+            # Use a per-user lock even if two clients configure different job directories.
+            folder = Path.home() / "Library/Application Support/EndNoteCWYW"
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            self.handle = (folder / "desktop.lock").open("a+b")
+            deadline = time.monotonic() + self.timeout
+            try:
+                while True:
+                    try:
+                        fcntl.flock(self.handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        self.held, self.abandoned = True, False
+                        return self
+                    except BlockingIOError:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError("Another CWYW operation holds the Mac desktop lease")
+                        time.sleep(.2)
+            except BaseException:
+                self.handle.close()
+                raise
         if sys.platform != "win32":
-            raise RuntimeError("Native CWYW requires an interactive Windows desktop")
+            raise RuntimeError("Native CWYW requires an interactive Mac or Windows desktop")
         self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         self.kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
         self.kernel.CreateMutexW.restype = wintypes.HANDLE
@@ -99,6 +121,10 @@ class NativeMutex:
             raise
 
     def __exit__(self, *_):
+        if self.handle and sys.platform == "darwin":
+            self.handle.close()
+            self.handle, self.held = None, False
+            return
         if self.handle:
             try:
                 if self.held and not self.kernel.ReleaseMutex(self.handle):
@@ -110,6 +136,9 @@ class NativeMutex:
 
 def desktop_state() -> dict:
     """Read process/window metadata only; no activation, COM attachment or clicks."""
+    if sys.platform == "darwin":
+        from macos_cwyw import desktop
+        return desktop()
     from format_cwyw import list_process_pids
     import win32gui
     import win32process
@@ -181,6 +210,9 @@ class NativeLease:
 
 
 def installed_styles() -> dict[str, Path]:
+    if sys.platform == "darwin":
+        from macos_cwyw import styles
+        return styles()
     from format_cwyw import resolve_endnote_exe
     import winreg
     roots = [resolve_endnote_exe().parent / "Styles"]
@@ -200,6 +232,13 @@ def installed_styles() -> dict[str, Path]:
 
 def probe(library: str | None = None) -> dict:
     import importlib.util
+    if sys.platform not in {"darwin", "win32"}:
+        return {"platform": sys.platform, "status": "NOT_READY", "checks": {"supported_desktop": False}}
+    if sys.platform == "darwin":
+        from macos_cwyw import preflight
+        result = preflight(library)
+        result["state_directory"] = str(state_root())
+        return result
     import winreg
     from format_cwyw import resolve_endnote_exe
     result = {"platform": sys.platform, "state_directory": str(state_root()), "native_macro": "UNVERIFIED (use a copied-document format job)", "checks": {}}

@@ -8,6 +8,8 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unicodedata
 from pathlib import Path
@@ -245,6 +247,31 @@ def sdb_path_for_enl(enl_path: Path) -> Path:
     return resolved.parent / f"{resolved.stem}.Data" / "sdb" / "sdb.eni"
 
 
+def require_closed_pair(enl_path: Path) -> None:
+    """On macOS the app stays open after a window closes. Check both actual files."""
+    if sys.platform != "darwin":
+        return
+    enl = enl_path.resolve(strict=True)
+    database = sdb_path_for_enl(enl)
+    if not database.is_file():
+        raise FileNotFoundError(database)
+    proc = subprocess.run(["/usr/sbin/lsof", "-Fca", "--", str(enl), str(database)],
+                          capture_output=True, text=True, timeout=15)
+    if proc.returncode not in (0, 1) or proc.stderr or (proc.returncode == 0 and not proc.stdout):
+        raise RuntimeError("Unable to verify closed EndNote files using lsof")
+    # lsof can return 1 when just one path has a holder. Spotlight briefly
+    # reads newly copied files. Do not exempt writes or EndNote's read handles.
+    for group in re.split(r"(?m)^p\d+\n", proc.stdout):
+        if not group:
+            continue
+        lines = group.splitlines()
+        access = [line for line in lines if line.startswith("a")]
+        if (lines[0] in {"cmdworker_shared", "cmdworker", "cmds_stores"} and access
+                and len(access) == sum(line.startswith("f") for line in lines) and set(access) == {"ar"}):
+            continue
+        raise RuntimeError("The target EndNote library is in use. Close it before continuing.")
+
+
 def check_work_path(path: Path, suffix: str = "") -> Path:
     chosen = path.resolve()
     if any(part.name.casefold().endswith(".data") for part in (path, *path.parents, chosen, *chosen.parents)):
@@ -284,6 +311,7 @@ def write_json_atomic(path: Path, value, *, overwrite=False):
 
 def copy_sdb_snapshot(enl_path: Path, dst_path: Path) -> Path:
     dst_path = check_work_path(dst_path)
+    require_closed_pair(enl_path)
     src = sdb_path_for_enl(enl_path)
     if not src.is_file():
         raise FileNotFoundError(f"EndNote database not found: {src}")
@@ -294,6 +322,7 @@ def copy_sdb_snapshot(enl_path: Path, dst_path: Path) -> Path:
     dst_path.parent.mkdir(parents=True, exist_ok=True)
     with dst_path.open("xb") as target, src.open("rb") as source:
         shutil.copyfileobj(source, target)
+    require_closed_pair(enl_path)
     return dst_path
 
 

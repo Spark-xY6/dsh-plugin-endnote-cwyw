@@ -23,7 +23,7 @@ from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cite-from-pdfs" / "scripts"))
-from _common import (check_work_path, list_process_pids, parse_endnote_authors,
+from _common import (check_work_path, list_process_pids, parse_endnote_authors, require_closed_pair,
                      normalize_doi, pubmed_id, read_library_id, sdb_path_for_enl, text)
 from reference_identity import Identity, compare
 from inspect_endnote_snapshot import group_name, parse_members
@@ -176,6 +176,7 @@ def closed_source(config):
     if sys.platform == "win32" and list_process_pids("EndNote.exe"):
         raise RuntimeError("Save and close EndNote normally before snapshot/sync; no process is closed automatically")
     enl = Path(config["canonical_enl"])
+    require_closed_pair(enl)
     database = sdb_path_for_enl(enl)
     for suffix in ("-wal", "-journal"):
         pending = database.with_name(database.name + suffix)
