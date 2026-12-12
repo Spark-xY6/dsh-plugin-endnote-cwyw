@@ -1,4 +1,6 @@
-# Persistent native jobs on Windows
+# Persistent native jobs on macOS and Windows
+
+See the [Mac preflight and recovery guide](macos-cwyw-workflow.md). On macOS run `"$PY" -B "$A/native_jobs.py"` with the same subcommands shown below. The default state directory is `~/Library/Application Support/EndNoteCWYW`. A per-user file lock coordinates clients. A failed job requires inspection even when the application remains open without documents.
 
 Use `scripts/native_jobs.py` when several agents or tasks need the same Word/EndNote desktop. It exposes a local CLI and an optional MCP stdio server. The queue persists across clients; it does not replace the permanent literature index or choose a library for the user.
 
@@ -6,11 +8,11 @@ Use `scripts/native_jobs.py` when several agents or tasks need the same Word/End
 
 Reuse the project's exact `.enl`, paired `.Data`, fixed index and protected documents. If unknown, follow `first-use.md` before submitting. Supply the exact **candidate** library for every formatting job. The current native formatter requires EndNote closed before it opens and verifies that library itself. Probe results describe prerequisites; they do not prove a native macro has run.
 
-All cooperating clients must use the same Windows account/session and state directory. The default is `%LOCALAPPDATA%\EndNoteCWYW`; `ENDNOTE_CWYW_STATE_DIR` may select one absolute shared directory outside skills and `.Data`. Do not create a new dated state directory on each return. Windows named mutex `Local\EndNoteForWordAgentBridge` also coordinates compatible upstream operations. This is same-session coordination, not a cross-machine lock.
+All cooperating clients must use the same desktop account/session and state directory. The Windows default is `%LOCALAPPDATA%\EndNoteCWYW`; `ENDNOTE_CWYW_STATE_DIR` may select one absolute shared directory outside skills and `.Data`. Do not create a new dated state directory on each return. Windows named mutex `Local\EndNoteForWordAgentBridge` also coordinates compatible upstream operations. This is same-session coordination, not a cross-machine lock.
 
 ## CLI and optional MCP
 
-Use the verified Windows conda `base` interpreter. Keep both skill folders together.
+These Windows examples use the verified conda `base` interpreter. Keep both skill folders together.
 
 ```powershell
 conda run -n base python -X utf8 <skill-dir>\scripts\native_jobs.py probe --enl <candidate.enl>

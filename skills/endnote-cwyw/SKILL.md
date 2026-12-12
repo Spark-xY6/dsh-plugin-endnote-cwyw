@@ -1,9 +1,11 @@
 ---
 name: endnote-cwyw
-description: Maintain a permanent EndNote library, import title/DOI/PMID lists without needing full-text downloads, build reusable full-text literature cards, deduplicate without breaking cited IDs, diagnose missing Word references, and insert or refresh genuine CWYW fields on Windows. Includes optional qualify citation-format checks and persistent local search.
+description: Maintain a permanent EndNote library, import title/DOI/PMID lists without needing full-text downloads, build reusable full-text literature cards, deduplicate without breaking cited IDs, diagnose missing Word references, and insert or refresh genuine CWYW fields on macOS and Windows. Includes optional qualify citation-format checks and persistent local search.
 ---
 
 # EndNote CWYW
+
+**macOS · 0.10.0** — Read the [Mac workflow](references/macos-cwyw-workflow.md) before desktop work. Use the verified project Python, POSIX paths, the signed official Word add-in and Apple events. Leave PowerShell, COM, registry, process-exit and Windows dialog instructions to Windows. Save and close other documents and libraries normally. Use a new candidate and verify any citation match dialog before confirming.
 
 Create real, refreshable EndNote fields through the official Word add-in. Treat visible citation text as insufficient evidence: a genuine result must contain EndNote field codes and embedded record metadata.
 
@@ -23,7 +25,7 @@ On first use in a project, explain that hand-edited Word citation/bibliography o
 
 Prefer the existing deterministic interfaces described in [interface map](references/interface-map.md). Computer use remains a fallback for an unsupported native action or an inspected dialog; no blind repeated clicks.
 
-For multiple native tasks or agents, use [persistent native jobs](references/native-jobs.md): reuse one local queue, submit the explicit candidate library, and inspect saved progress by job ID. Native imports and formatting share a fail-closed Windows mutex and durable interruption receipt. Timeout means inspect the existing attempt, not submit it again. The optional MCP stdio server is an explicit client integration, not a global configuration change.
+For multiple native tasks or agents, use [persistent native jobs](references/native-jobs.md): reuse one local queue, submit the explicit candidate library, and inspect saved progress by job ID. Native imports and formatting share a per-user macOS file lock or Windows mutex and durable interruption receipt. Timeout means inspect the existing attempt, not submit it again. The optional MCP stdio server is an explicit client integration, not a global configuration change.
 
 If the model lacks reliable computer-use or a native step needs user interaction, use [manual handoff and resumption](references/manual-handoff.md). Complete the independent work and prepare the exact candidate first. Give short steps with real absolute file paths, the required visible end state, whether to leave the window open or save/close it, and what you will check on return. Explicitly explain the capability limit; do not abandon the remaining work or ask the user to repeat completed steps. The current formatter requires EndNote closed before relaunch. For a manual Word refresh, keep the matching candidate library open through refresh and save, then audit both citation identity and saved library-record associations; normal-looking numbers alone do not prove success. Manual output must not impersonate an automatic success receipt.
 
@@ -37,7 +39,7 @@ If the model lacks reliable computer-use or a native step needs user interaction
 - Supply the explicit candidate `--enl` for native formatting. If another library window or an unexpected dialog appears during the operation, stop and inspect the private run result before retrying on a fresh copy.
 - Do not claim visual or pagination QA unless the final DOCX was actually rendered or opened and inspected.
 
-Before live Word/EndNote automation or failure recovery, read [references/windows-cwyw-workflow.md](references/windows-cwyw-workflow.md).
+Before live automation or recovery, follow the [macOS](references/macos-cwyw-workflow.md) or [Windows](references/windows-cwyw-workflow.md) workflow for the current host.
 
 ## Choose the route
 
@@ -50,6 +52,8 @@ Before live Word/EndNote automation or failure recovery, read [references/window
 - **Repair display-only output after COM is blocked:** preserve the genuine fields and make only an explicitly bounded OOXML display/style correction. Label this as a fallback; it does not synchronize library metadata.
 
 ## Workflow
+
+The command blocks below show Windows syntax. See the [Mac workflow](references/macos-cwyw-workflow.md) for zsh and the same evidence checks.
 
 For an explicit request to add a list of papers, use [batch bibliographic import](references/batch-bibliography.md) first. Resolve titles/DOIs/PMIDs or supplied `.nbib` records into provenance-preserving metadata, export native NBIB where available and common RIS/ENW, and import only missing works on a candidate library. Full-text permission is not a prerequisite for metadata import. Never treat a request to find, read or discuss papers as permission to add them all. Never claim the papers have been read just because their metadata was imported.
 
@@ -139,6 +143,8 @@ Read the report's `verification` entries, not only its legacy top-level `status`
 
 ## Failure policy
 
+On macOS follow [Mac queue and recovery](references/macos-cwyw-workflow.md#queue-and-recovery). The process and COM recovery rules below apply to Windows.
+
 - If Word waits for a library or another window appears, stop the attempt and inspect its result. Resolve the interfering window and retry on a fresh candidate. Close only verified attempt-owned documents normally; do not force-terminate pre-existing Office processes.
 - If Configure Bibliography returns before the bibliography changes, run the official update again and wait for stable counts/style instead of saving immediately.
 - If COM returns an RPC/re-entrancy error, first inspect or recover the exact running document. A failed call can still leave a fully formatted in-memory document.
@@ -148,7 +154,7 @@ Read the report's `verification` entries, not only its legacy top-level `status`
 
 ## Additive cross-machine options
 
-- **Explicit library launch (`--enl`):** required for native formatting; pass a closed exact candidate library. `format_cwyw.py` refuses to reuse an already-running EndNote with unverified library identity, opens the explicit path, checks the library title for the launched PID, and closes only that instance. It verifies/connects `EndNote.WordAddin.Connect` and retries transient `RPC_E_CALL_REJECTED` errors.
+- **Windows library launch (`--enl`):** required for native formatting; pass a closed exact candidate library. `format_cwyw.py` refuses to reuse an already-running EndNote with unverified library identity, opens the explicit path, checks the library title for the launched PID, and closes only that instance. It verifies/connects `EndNote.WordAddin.Connect` and retries transient `RPC_E_CALL_REJECTED` errors.
 - Windows examples use conda `base`. Use an already configured, verified Windows interpreter; do not install globally or change environment settings as part of a citation task. If `conda run` itself cannot start, verify the base interpreter's executable and prefix before invoking that interpreter directly. Keep both skill folders together so sibling imports resolve. The repository's `requirements.txt` describes dependencies when installation is separately needed and authorized.
 - **Active-record filtering (`trash_state`):** `scripts/inspect_endnote_snapshot.py` excludes trashed EndNote records (`trash_state != 0`) by default and exposes normalized `doi`, `abstract`, and `url` fields when present. Pass `--include-trashed` to include Trash records or `--all-records` to dump all active records.
 - **Track Changes and notes:** `scripts/audit_cwyw_docx.py` excludes deleted text (`w:delText`) from visible temporary-citation checks and ignores optional bibliography headings. Footnotes/endnotes are scanned for temporary citations; their complete CWYW field topology and identity remain outside this check.

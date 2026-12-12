@@ -8,7 +8,15 @@
 
 同一项目可以长期使用同一个库和索引。以后回来找文献，先搜索已有的全文、内容卡片和引用历史；维护时优先保留 Word 真正引用的记录，未引用的重复项保留最大 ID。经过核验的去重对应关系会留存，旧稿缺少记录时可追查并在副本上修复。
 
-## 0.9.0：找准文献、回到原页、失败后暂停
+## 0.10.0 支持 Mac 版 Word 与 EndNote
+
+两项技能现在可以调用 Mac 版 EndNote 和 Word。插件在库副本里添加缺少的期刊论文，随库保存 PDF，用官方 Cite While You Write 加载项生成引文，保存并重开 Word，再核对文献身份、编号和样式。也修复了 Annotated 样式将摘要段误计为另一篇文献的问题。
+
+[Mac 使用说明](skills/endnote-cwyw/references/macos-cwyw-workflow.md)涵盖所需权限、命令和异常处理。请先保存并关闭其他稿件和文献库。Word 可能要求确认匹配，需核对库名、编号及题录。超时后先检查原任务。0.10.0 是研究插件版本，官方加载项随 EndNote 提供。
+
+在 Mac 版 Word 16.110.2 和 EndNote 2025.4.1 的示例副本上已验证 APA 7th、Annotated、Nature、PDF 补引、去重复用和重开。其他版本、复杂分页和 Windows 桌面操作未在本轮重测。
+
+## 0.9.0 历史记录
 
 在既有持久索引上增加作者搜索、`any/all/phrase` 匹配、作者与年份过滤，以及带物理页码、PDF 哈希和原文位置的检索片段。默认宽搜索保持不变；旧 PDF 或旧卡片不作为当前页证据。原生格式宏失败不再自动重试或恢复保存，只有本次 Word 进程正常退出并通过保存后检查才发布候选。
 
@@ -84,10 +92,18 @@
 
 ## 怎么用
 
-原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。当前源码版本为 0.9.0。在仓库根目录运行 `npm pack`，再用下面的命令安装生成的包。使用[发布页](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases)上的预构建包时，请按实际下载的版本调整文件名。
+原生写库与格式化需要 macOS 或 Windows、Microsoft Word、EndNote Desktop、官方 CWYW 加载项和兼容的 Python 环境。当前源码版本为 0.10.0。在仓库根目录运行 `npm pack`，再用下面的命令安装生成的包。使用[发布页](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases)上的预构建包时，请按实际下载的版本调整文件名。
+
+**macOS**
+
+```zsh
+dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.10.0.tgz"
+```
+
+**Windows**
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.9.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.10.0.tgz').Path
 ```
 
 把稿件、PDF 文件夹和 `.enl` 路径发给 AI 即可。进行原生库操作前，先正常保存并关闭 EndNote；只读文件检查不要求启动 Office。
