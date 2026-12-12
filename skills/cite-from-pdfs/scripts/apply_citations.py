@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["lxml>=5.0.0", "python-docx>=1.1.0", "pywin32>=306", "PyMuPDF>=1.24"]
+# dependencies = ["lxml>=5.0.0", "python-docx>=1.1.0", "pywin32>=306 ; sys_platform == 'win32'", "PyMuPDF>=1.24"]
 # ///
 
 """Apply an evidence-backed selection, publishing an updated library copy and genuine CWYW DOCX."""

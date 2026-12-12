@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "pywin32>=306",
+#     "pywin32>=306 ; sys_platform == 'win32'",
 #     "PyMuPDF>=1.24.0",
 #     "python-docx>=1.1.0",
 #     "lxml>=5.0.0",
@@ -19,8 +19,10 @@ import json
 import os
 import re
 import sys
-import winreg
 from pathlib import Path
+
+if sys.platform == "win32":
+    import winreg
 
 
 REQUIRED_IMPORTS = [

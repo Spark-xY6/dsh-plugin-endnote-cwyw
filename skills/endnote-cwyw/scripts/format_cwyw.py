@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "pywin32>=306",
+#     "pywin32>=306 ; sys_platform == 'win32'",
 # ]
 # ///
 
@@ -19,7 +19,6 @@ import sys
 import tempfile
 import threading
 import time
-import winreg
 from pathlib import Path
 from endnote_window import TargetWindow
 
@@ -69,6 +68,7 @@ def temporary_state(path: Path) -> dict[str, object]:
 
 
 def resolve_endnote_exe() -> Path:
+    import winreg
     reg_queries = [
         (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\EndNote.exe"),
         (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\EndNote.exe"),
@@ -480,7 +480,10 @@ def report_complete(report: dict[str, object], expected: dict[str, object]) -> b
         return False
     if report["temporary_citations_remaining"] != 0:
         return False
-    if expected.get("references") is not None and report["bibliography_entry_count"] != expected["references"]:
+    # Word exposes only rendered paragraphs here. The saved XML audit below
+    # verifies each Annotated title/year and the requested entry count.
+    if (expected.get("references") is not None and (report.get("style_name") or "").casefold() != "annotated"
+            and report["bibliography_entry_count"] != expected["references"]):
         return False
     if expected.get("style") is not None and report["style_name"] != expected["style"]:
         return False
@@ -654,8 +657,6 @@ def _main(lease) -> int:
     source = args.input.resolve()
     output = args.output.resolve()
     report_path = args.report.resolve() if args.report else None
-    if sys.platform != "win32":
-        raise RuntimeError("EndNote CWYW automation requires native Windows")
     if not source.is_file():
         raise FileNotFoundError(source)
     if source == output:
@@ -716,6 +717,8 @@ def _main(lease) -> int:
         return 1
     if args.enl is None:
         raise ValueError("Supply --enl with the candidate library path for native Word formatting.")
+    if sys.platform != "win32":
+        raise RuntimeError("EndNote CWYW automation requires native Windows")
     from native_session import event, installed_styles
     if args.style and args.style_route != "dialog":
         styles = installed_styles()

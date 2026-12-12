@@ -233,7 +233,34 @@ def endnote_records(text: str) -> tuple[list[dict[str, object]], list[str]]:
     return records, errors
 
 
-def parse_fields(document_xml: bytes) -> dict[str, object]:
+def annotated_count(paragraphs: list[str], citations: list[dict]) -> int | None:
+    """Require one visible title/year per cited work, in any bibliography order.
+
+    The built-in Annotated style follows each entry with optional abstract
+    paragraphs. Counting just IDs would hide a missing or duplicate entry.
+    """
+    def normalized(s):
+        return " " + " ".join(re.findall(r"\w+", s.casefold())) + " "
+
+    expected = {}
+    for field in citations:
+        for record in field["embedded_records"]:
+            key = (tuple(record["library_ids"]), record["original_id"])
+            signature = normalized(record["title"]), normalized(record["year"])
+            if not all(item.strip() for item in signature) or expected.setdefault(key, signature) != signature:
+                return None
+    seen = set()
+    for paragraph in paragraphs:
+        line = normalized(paragraph)
+        matches = [key for key, (title, year) in expected.items() if title in line and year in line]
+        if len(matches) == 1 and matches[0] not in seen:
+            seen.add(matches[0])
+        elif matches or not seen or re.search(r"\((?:18|19|20)\d{2}[a-z]?\)\s*\.", paragraph):
+            return None  # ambiguous, duplicated or unrecognised entry
+    return len(seen) if expected and seen == expected.keys() else None
+
+
+def parse_fields(document_xml: bytes, *, style: str | None = None) -> dict[str, object]:
     root = ET.fromstring(document_xml)
     stack: list[dict[str, object]] = []
     completed: list[dict[str, object]] = []
@@ -329,14 +356,14 @@ def parse_fields(document_xml: bytes) -> dict[str, object]:
     reference_lists = [field for field in fields if field["code"] == "ADDIN EN.REFLIST"]
     ordinary_word_field_codes = [field["code"] for field in fields if not field["code"].startswith("ADDIN EN.")]
     bibliography_heading_detected = False
-    bibliography_entry_count = 0
+    ref_paragraphs = []
     if reference_lists:
         ref_paragraphs = list(reference_lists[0]["result_paragraphs_ordered"])
         if ref_paragraphs and ref_paragraphs[0].strip().casefold() in BIBLIOGRAPHY_HEADINGS:
             bibliography_heading_detected = True
-            bibliography_entry_count = max(len(ref_paragraphs) - 1, 0)
-        else:
-            bibliography_entry_count = reference_lists[0]["result_paragraph_count"]
+            ref_paragraphs = ref_paragraphs[1:]
+    annotated = (style or "").strip().casefold() == "annotated" and bool(reference_lists)
+    bibliography_entry_count = annotated_count(ref_paragraphs, main) if annotated else len(ref_paragraphs)
     visible_text = "".join(visible_parts)
     deleted_text = "".join(deleted_parts)
     ids_from_fields = sorted(
@@ -350,6 +377,8 @@ def parse_fields(document_xml: bytes) -> dict[str, object]:
         "reference_list_fields": len(reference_lists),
         "bibliography_heading_detected": bibliography_heading_detected,
         "bibliography_entry_count": bibliography_entry_count,
+        "bibliography_paragraph_count": len(ref_paragraphs),
+        "bibliography_count_method": "annotated_title_year" if annotated else "nonempty_paragraphs",
         "citation_results": [field["result"] for field in main],
         "ordinary_word_field_codes": ordinary_word_field_codes,
         "main_fields_with_endnote_metadata": sum(
@@ -540,19 +569,19 @@ def audit(
                 xml_errors[name] = f"{type(exc).__name__}: {exc}"
     missing_relationships = validate_relationships(members) if not xml_errors else []
     opc_errors = validate_opc(members)
+    settings = (
+        parse_settings(members["word/settings.xml"])
+        if "word/settings.xml" in members and "word/settings.xml" not in xml_errors
+        else {}
+    )
     fields = (
-        parse_fields(members["word/document.xml"])
+        parse_fields(members["word/document.xml"], style=settings.get("style_name"))
         if "word/document.xml" in members and "word/document.xml" not in xml_errors
         else {}
     )
     notes_temp_count = count_notes_temporary_citations(members) if not xml_errors else 0
     if fields:
         fields["notes_temporary_citations_remaining"] = notes_temp_count
-    settings = (
-        parse_settings(members["word/settings.xml"])
-        if "word/settings.xml" in members and "word/settings.xml" not in xml_errors
-        else {}
-    )
 
     field_ids = fields.get("record_ids_from_fields", [])
     settings_ids = settings.get("record_ids_from_settings", [])
@@ -574,6 +603,8 @@ def audit(
         and int(fields.get("main_citation_fields", 0)) > 0,
         "field_and_settings_record_ids_match": field_ids == settings_ids and bool(field_ids),
     }
+    if fields.get("bibliography_count_method") == "annotated_title_year":
+        checks["annotated_entries_matched"] = fields["bibliography_entry_count"] is not None
     if expect_main is not None:
         checks["expected_main_citations"] = fields.get("main_citation_fields") == expect_main
     if expect_data is not None:
