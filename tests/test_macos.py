@@ -35,7 +35,20 @@ class MacTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     _common.require_closed_pair(self.enl)
             run.return_value = SimpleNamespace(stdout="p3\ncmdworker_shared\nf3\nar\n", stderr="", returncode=1)
+            with self.assertRaisesRegex(RuntimeError, "mdworker_shared"):
+                _common.require_closed_pair(self.enl)
+
+    def test_spotlight_must_release_unchanged_files(self):
+        busy = SimpleNamespace(stdout="p3\ncmdworker_shared\nftxt\na \n", stderr="", returncode=1)
+        idle = SimpleNamespace(stdout="", stderr="", returncode=1)
+        with (patch.object(sys, "platform", "darwin"), patch.object(subprocess, "run") as run,
+              patch.object(_common.time, "sleep") as pause):
+            run.side_effect = [busy, idle]
             _common.require_closed_pair(self.enl)
+            run.side_effect = [busy, idle]
+            pause.side_effect = lambda _: self.db.write_bytes(b"modified")
+            with self.assertRaisesRegex(RuntimeError, "files changed"):
+                _common.require_closed_pair(self.enl)
 
     def test_only_retry_a_read_only_probe_never_a_writer_or_endnote(self):
         reader = SimpleNamespace(stdout="p2\ncQuickLook\nf2\nar\n", stderr="", returncode=1)
