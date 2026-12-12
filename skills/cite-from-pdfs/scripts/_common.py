@@ -256,35 +256,44 @@ def require_closed_pair(enl_path: Path) -> None:
     database = sdb_path_for_enl(enl)
     if not database.is_file():
         raise FileNotFoundError(database)
-    for attempt in range(2):
-        if not _transient_readers(enl, database):
+    def signature():
+        return tuple((s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns) for s in (enl.stat(), database.stat()))
+
+    baseline = signature()
+    for delay in (0, 0.15, 0.35):
+        if delay:
+            time.sleep(delay)
+        holders = _open_holders(enl, database)
+        if signature() != baseline:
+            raise RuntimeError("Library files changed during the closed-file check")
+        if not holders:
             return
-        if not attempt:
-            time.sleep(0.15)
-    raise RuntimeError("The target EndNote library still has open readers. Check it before continuing.")
+    raise RuntimeError("The target EndNote library is still in use by " + ", ".join(sorted(holders)))
 
 
-def _transient_readers(enl, database):
+def _open_holders(enl, database):
     proc = subprocess.run(["/usr/sbin/lsof", "-Fca", "--", str(enl), str(database)],
                           capture_output=True, text=True, timeout=15)
     if proc.returncode not in (0, 1) or proc.stderr or (proc.returncode == 0 and not proc.stdout):
         raise RuntimeError("Unable to verify closed EndNote files using lsof")
-    # lsof can return 1 when just one path has a holder. Spotlight briefly
-    # reads newly copied files. Do not exempt writes or EndNote's read handles.
-    transient = False
+    # lsof can return 1 when just one path has a holder. A newly copied file
+    # may briefly appear as mapped by Spotlight without a read-only descriptor.
+    # No process is exempt: rescan until both paths are clear or block.
+    holders = set()
     for group in re.split(r"(?m)^p\d+\n", proc.stdout):
         if not group:
             continue
         lines = group.splitlines()
         access = [line for line in lines if line.startswith("a")]
-        if (lines[0].startswith("c") and not lines[0].casefold().startswith("cendnote") and access
-                and len(access) == sum(line.startswith("f") for line in lines) and set(access) == {"ar"}):
-            if lines[0] not in {"cmdworker_shared", "cmdworker", "cmds_stores"}:
-                transient = True
-            continue
         owner = lines[0][1:] if lines[0].startswith("c") else "unknown"
-        raise RuntimeError(f"The target EndNote library is in use ({owner}). Close it before continuing.")
-    return transient
+        read_only = (access and set(access) == {"ar"}
+                     and len(access) == sum(line.startswith("f") for line in lines))
+        indexer = owner in {"mdworker_shared", "mdworker", "mds_stores"}
+        if (owner == "unknown" or owner.casefold().startswith("endnote") or "aw" in access
+                or (not indexer and not read_only)):
+            raise RuntimeError(f"The target EndNote library is in use ({owner}). Close it before continuing.")
+        holders.add(owner)
+    return holders
 
 
 def check_work_path(path: Path, suffix: str = "") -> Path:
