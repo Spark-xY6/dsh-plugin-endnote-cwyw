@@ -441,6 +441,7 @@ class QueuedImportTests(unittest.TestCase):
         self.assertIn("after native completion", status["detail"]["error"])
 
     def test_real_bibliography_manifest_library_and_protected_document_are_frozen(self):
+        import hashlib
         import bibliography_batch as batch
         import library_registry as registry
         from test_bibliography_batch import nbib
@@ -472,7 +473,9 @@ class QueuedImportTests(unittest.TestCase):
             self.assertIn(str(document.resolve()), frozen["input_hashes"])
             self.assertIn(str(config_path.resolve()), frozen["input_hashes"])
             self.assertIn(str((self.root / "real/batch/references.enw").resolve()), frozen["input_hashes"])
-            self.assertIn(str(enl.with_suffix(".Data") / "sdb/sdb.eni"), frozen["input_hashes"])
+            # Windows may use an 8.3 alias for TEMP. Frozen keys use resolved paths.
+            database = (enl.with_suffix(".Data") / "sdb/sdb.eni").resolve(strict=True)
+            self.assertEqual(frozen["input_hashes"][str(database)], hashlib.sha256(database.read_bytes()).hexdigest())
             self.assertEqual(len(frozen["canonical_data_tree_sha256"]), 64)
             self.assertEqual(frozen["delta_enw_sha256"], batch.delta_enw_sha256(frozen["plan"], batch.read_manifest(self.root / "real/batch/manifest.json")))
             attachment = enl.with_suffix(".Data") / "PDF/frozen.pdf"
