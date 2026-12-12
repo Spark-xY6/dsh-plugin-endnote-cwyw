@@ -84,10 +84,10 @@
 
 ## 怎么用
 
-原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。当前源码版本为 0.8.0，可在仓库根目录运行 `npm pack` 生成本地安装包；发布页提供插件包、独立技能包和校验文件。安装实际生成或下载的包：
+原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。当前源码版本为 0.9.0。在仓库根目录运行 `npm pack`，再用下面的命令安装生成的包。使用[发布页](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases)上的预构建包时，请按实际下载的版本调整文件名。
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.8.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.9.0.tgz').Path
 ```
 
 把稿件、PDF 文件夹和 `.enl` 路径发给 AI 即可。进行原生库操作前，先正常保存并关闭 EndNote；只读文件检查不要求启动 Office。
