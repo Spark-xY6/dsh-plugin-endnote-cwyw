@@ -11,6 +11,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -255,21 +256,35 @@ def require_closed_pair(enl_path: Path) -> None:
     database = sdb_path_for_enl(enl)
     if not database.is_file():
         raise FileNotFoundError(database)
+    for attempt in range(2):
+        if not _transient_readers(enl, database):
+            return
+        if not attempt:
+            time.sleep(0.15)
+    raise RuntimeError("The target EndNote library still has open readers. Check it before continuing.")
+
+
+def _transient_readers(enl, database):
     proc = subprocess.run(["/usr/sbin/lsof", "-Fca", "--", str(enl), str(database)],
                           capture_output=True, text=True, timeout=15)
     if proc.returncode not in (0, 1) or proc.stderr or (proc.returncode == 0 and not proc.stdout):
         raise RuntimeError("Unable to verify closed EndNote files using lsof")
     # lsof can return 1 when just one path has a holder. Spotlight briefly
     # reads newly copied files. Do not exempt writes or EndNote's read handles.
+    transient = False
     for group in re.split(r"(?m)^p\d+\n", proc.stdout):
         if not group:
             continue
         lines = group.splitlines()
         access = [line for line in lines if line.startswith("a")]
-        if (lines[0] in {"cmdworker_shared", "cmdworker", "cmds_stores"} and access
+        if (lines[0].startswith("c") and not lines[0].casefold().startswith("cendnote") and access
                 and len(access) == sum(line.startswith("f") for line in lines) and set(access) == {"ar"}):
+            if lines[0] not in {"cmdworker_shared", "cmdworker", "cmds_stores"}:
+                transient = True
             continue
-        raise RuntimeError("The target EndNote library is in use. Close it before continuing.")
+        owner = lines[0][1:] if lines[0].startswith("c") else "unknown"
+        raise RuntimeError(f"The target EndNote library is in use ({owner}). Close it before continuing.")
+    return transient
 
 
 def check_work_path(path: Path, suffix: str = "") -> Path:

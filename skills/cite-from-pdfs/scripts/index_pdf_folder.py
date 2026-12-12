@@ -21,7 +21,10 @@ import urllib.parse
 from pathlib import Path
 from uuid import uuid4
 
-import fitz
+try:
+    import pymupdf as fitz
+except ModuleNotFoundError:  # Early 1.24 releases only provided the legacy module.
+    import fitz
 import httpx
 
 from _common import (

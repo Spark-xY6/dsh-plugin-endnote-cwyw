@@ -4,7 +4,10 @@ from contextlib import ExitStack
 import re
 import unicodedata
 
-import fitz
+try:
+    import pymupdf as fitz
+except ModuleNotFoundError:  # Early 1.24 releases only provided the legacy module.
+    import fitz
 
 
 _EVIDENCE_PUNCT_TRANS = str.maketrans({

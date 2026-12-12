@@ -676,7 +676,10 @@ def card_source(config, rid, explicit_pdf=None):
                   "attachment_inventory": inventory, "explicit_pdf_paths": sorted(explicit_paths),
                   "pdfs": [], "created_utc": datetime.now(timezone.utc).isoformat()}
         if paths:
-            import fitz
+            try:
+                import pymupdf as fitz
+            except ModuleNotFoundError:  # Early 1.24 releases only provided the legacy module.
+                import fitz
             source["basis_kind"] = "fulltext"
             source["status"] = "FULLTEXT_EXTRACTED_READING_REQUIRED"
             by_hash = {}

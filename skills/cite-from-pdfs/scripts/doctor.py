@@ -15,6 +15,7 @@ import argparse
 import ctypes
 from ctypes import wintypes
 import importlib
+import importlib.util
 import json
 import os
 import re
@@ -29,7 +30,7 @@ REQUIRED_IMPORTS = [
     "win32com.client",
     "win32gui",
     "win32process",
-    "fitz",
+    "pymupdf" if importlib.util.find_spec("pymupdf") else "fitz",
     "docx",
     "lxml",
     "httpx",
