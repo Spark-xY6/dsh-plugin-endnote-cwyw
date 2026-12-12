@@ -159,6 +159,7 @@ class FormatWindowTests(unittest.TestCase):
             modules["win32com.client"].DispatchEx.return_value = app
             modules["win32process"].GetWindowThreadProcessId.return_value = (1, 101)
             stack.enter_context(patch.dict(sys.modules, modules))
+            stack.enter_context(patch.object(sys, "platform", "win32"))
             stack.enter_context(patch.object(formatter, "list_process_pids", return_value=[]))
             stack.enter_context(patch.object(formatter, "inspect_modal_dialogs", return_value=[]))
             stack.enter_context(patch.object(formatter, "ensure_endnote_library_open", return_value=(

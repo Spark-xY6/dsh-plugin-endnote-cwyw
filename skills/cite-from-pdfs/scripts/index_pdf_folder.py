@@ -707,7 +707,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
     snapshot_path_str: str | None = None
     if args.enl is not None:
         enl_path = args.enl.resolve()
-        running_endnote = list_process_pids("EndNote.exe")
+        running_endnote = list_process_pids("EndNote.exe") if sys.platform == "win32" else []
         if running_endnote:
             raise RuntimeError(
                 f"EndNote.exe is running (PIDs={running_endnote}). Close EndNote cleanly before taking a snapshot."

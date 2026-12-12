@@ -441,6 +441,16 @@ class Jobs:
 
 
 def process_alive(pid: int) -> bool:
+    if pid <= 0:
+        raise ValueError("Expected a positive process identifier")
+    if sys.platform != "win32":
+        try:
+            os.kill(pid, 0)  # existence check only, never signals the target
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        return True
     import ctypes
     from ctypes import wintypes
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)

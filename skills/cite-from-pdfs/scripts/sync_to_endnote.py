@@ -31,6 +31,7 @@ from _common import (
     list_process_pids,
     read_endnote_active_records,
     read_library_id,
+    require_closed_pair,
     resolve_endnote_exe,
     sdb_path_for_enl,
 )
@@ -61,6 +62,8 @@ def sha256_file(path: Path) -> str:
 
 
 def require_closed_endnote():
+    if sys.platform != "win32":
+        return  # macOS verifies the actual .enl and database handles at each snapshot.
     running = list_process_pids("EndNote.exe")
     if running:
         raise RuntimeError(f"Close EndNote cleanly before accessing a library copy (PIDs={running})")
@@ -174,6 +177,7 @@ def verify_library_contents(before, final, candidate, imported, old_pdf_hashes):
 def create_library_candidate(source, candidate_dir, expected_data_tree_sha256=None):
     require_closed_endnote()
     source = source.resolve(strict=True)
+    require_closed_pair(source)
     candidate_dir = check_work_path(candidate_dir)
     data = sdb_path_for_enl(source).parents[1]
     if candidate_dir == data or data in candidate_dir.parents:
@@ -188,6 +192,7 @@ def create_library_candidate(source, candidate_dir, expected_data_tree_sha256=No
     shutil.copy2(source, candidate)
     shutil.copytree(data, candidate.with_suffix(".Data"))
     require_closed_endnote()
+    require_closed_pair(source)
     for enl in (source, candidate):
         if signature != (sha256_file(enl), sha256_file(sdb_path_for_enl(enl))):
             raise RuntimeError(f"Library changed during copy: {enl}")

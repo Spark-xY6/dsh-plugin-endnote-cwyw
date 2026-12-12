@@ -198,7 +198,9 @@ class NativeJobTests(unittest.TestCase):
         api.SendMessageTimeoutW.return_value = 0
         buffer = object()
         before = len(formatter._TIMED_OUT_CONTROL_BUFFERS)
-        with patch.object(formatter.ctypes, "WinDLL", return_value=api):
+        with (patch.object(formatter.ctypes, "WinDLL", return_value=api, create=True),
+              patch.object(formatter.ctypes, "set_last_error", create=True),
+              patch.object(formatter.ctypes, "get_last_error", return_value=1460, create=True)):
             with self.assertRaisesRegex(RuntimeError, "do not resend"):
                 formatter.send_control_message(100, formatter.CB_GETLBTEXT, keepalive=buffer)
         self.assertEqual(api.SendMessageTimeoutW.call_count, 1)

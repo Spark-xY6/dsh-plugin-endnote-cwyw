@@ -225,12 +225,31 @@ def run_doctor(enl: Path | None, pdf_dir: Path | None) -> dict[str, object]:
     import_results: dict[str, bool] = {}
     import_errors: dict[str, str] = {}
     for mod in REQUIRED_IMPORTS:
+        if sys.platform != "win32" and mod.startswith("win32"):
+            continue
         try:
             importlib.import_module(mod)
             import_results[mod] = True
         except Exception as exc:
             import_results[mod] = False
             import_errors[mod] = f"{type(exc).__name__}: {exc}"
+
+    if sys.platform != "win32":
+        info = {"status": "NOT_READY", "platform": sys.platform, "checks": {"supported_desktop": False}}
+        if sys.platform == "darwin":
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "endnote-cwyw/scripts"))
+            from macos_cwyw import preflight
+            info = preflight(enl)
+        info["checks"]["required_imports_ok"] = all(import_results.values())
+        info["python"] = {"executable": sys.executable, "version": sys.version.split()[0],
+                          "imports": import_results, "import_errors": import_errors}
+        if pdf_dir is not None:
+            count = sum(1 for p in pdf_dir.rglob("*") if p.is_file() and p.suffix.lower() == ".pdf")
+            info["pdf_dir"] = {"pdf_dir": str(pdf_dir.resolve()), "pdf_count": count}
+            info["checks"]["pdf_dir_valid_if_supplied"] = pdf_dir.is_dir() and count > 0
+        info["status"] = "PASS" if all(info["checks"].values()) else "FAIL"
+        info["scope"] = "static_preflight_only"
+        return info
 
     word_exe = resolve_exe_from_reg(
         [
@@ -322,7 +341,7 @@ def run_doctor(enl: Path | None, pdf_dir: Path | None) -> dict[str, object]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Preflight environment diagnostics for Windows Word + EndNote CWYW automation."
+        description="Preflight environment diagnostics for macOS and Windows Word + EndNote CWYW automation."
     )
     parser.add_argument("--enl", type=Path)
     parser.add_argument("--pdf-dir", type=Path)

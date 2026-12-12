@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
 sys.path.insert(0, str(SKILLS / "cite-from-pdfs/scripts"))
@@ -14,6 +14,10 @@ import endnote_window as windows
 
 class EndNoteWindowTests(unittest.TestCase):
     def setUp(self):
+        if sys.platform != "win32":
+            api = patch.dict(sys.modules, {"win32gui": MagicMock(), "win32process": MagicMock()})
+            api.start()
+            self.addCleanup(api.stop)
         lease = patch("native_session.NativeLease", return_value=Mock())
         lease.start()
         self.addCleanup(lease.stop)
@@ -284,7 +288,7 @@ class EndNoteWindowTests(unittest.TestCase):
             library, batch = base / "target.enl", base / "delta.enw"
             library.touch()
             batch.touch()
-            with (patch.object(sync, "require_closed_endnote"),
+            with (patch.object(sys, "platform", "win32"), patch.object(sync, "require_closed_endnote"),
                   patch.object(sync, "resolve_endnote_exe", return_value="EndNote.exe"),
                   patch.object(sync.subprocess, "Popen", return_value=self.process) as popen,
                   patch.object(sync.TargetWindow, "bind", return_value=self.target),
@@ -306,6 +310,9 @@ class EndNoteWindowTests(unittest.TestCase):
 
     def test_enum_windows_sandbox_failure_raises_window_interference(self):
         import win32gui
+        kernel = patch.object(windows.ctypes, "WinDLL", create=True)
+        kernel.start()
+        self.addCleanup(kernel.stop)
         self.enum.stop()
         with patch.object(win32gui, "EnumWindows", side_effect=OSError(126, "EnumWindows")):
             with self.assertRaisesRegex(windows.WindowInterference, "interactive Windows desktop"):
@@ -314,6 +321,7 @@ class EndNoteWindowTests(unittest.TestCase):
             with self.assertRaisesRegex(windows.WindowInterference, "No interactive desktop windows enumerated"):
                 windows._windows(1234)
 
+    @unittest.skipUnless(sys.platform == "win32", "real Windows Restart Manager")
     def test_holders_resets_lasterror_234_probe_and_real_empty_desktop_windows(self):
         import ctypes
         import tempfile
