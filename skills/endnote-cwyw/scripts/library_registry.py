@@ -17,8 +17,10 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
 from zipfile import ZipFile
 from urllib.parse import unquote, urlsplit
+from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cite-from-pdfs" / "scripts"))
 from _common import (check_work_path, list_process_pids, parse_endnote_authors,
@@ -33,6 +35,18 @@ from lxml import etree
 SCHEMA = "endnote-index/1"
 EQUIVALENT = {"doi", "pmid", "title_author_year"}
 NATIVE = {"format": "UNVERIFIED", "reopen": "UNVERIFIED", "visual_qa": "UNVERIFIED"}
+_LOCK_THREADS = {}
+_LOCK_THREADS_GUARD = threading.Lock()
+
+
+def _lock_file(handle):
+    if os.name == "nt":
+        import msvcrt
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def parser_version():
@@ -71,12 +85,7 @@ def write_json(path, value, *, replace=False):
     if path.exists() and not replace:
         raise FileExistsError(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    if not replace:
-        with path.open("x", encoding="utf-8") as handle:
-            json.dump(value, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-        return
-    fd, name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     temporary = Path(name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -84,7 +93,11 @@ def write_json(path, value, *, replace=False):
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        if replace:
+            os.replace(temporary, path)
+        else:
+            # Same-directory hard-link publication is atomic and never overwrites.
+            os.link(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -116,15 +129,47 @@ def load_config(path):
 
 @contextmanager
 def locked(index):
+    """Serialize on an OS-held byte lock; owner JSON is diagnostic and never unlinked."""
     index = Path(index)
     index.mkdir(parents=True, exist_ok=True)
-    lock = index / "writer.lock"
-    with lock.open("x", encoding="utf-8") as handle:
-        handle.write(str(os.getpid()))
+    owner_path = index / "writer.lock"
+    mutex_path = index / "writer.mutex"
+    key = os.path.normcase(str(mutex_path.resolve()))
+    with _LOCK_THREADS_GUARD:
+        thread_lock = _LOCK_THREADS.setdefault(key, threading.Lock())
+    if not thread_lock.acquire(blocking=False):
+        raise FileExistsError(f"Persistent registry is locked in this process: {owner_path}")
+    handle = None
     try:
+        try:
+            flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+            descriptor = os.open(mutex_path, flags, 0o666)
+            handle = os.fdopen(descriptor, "r+b")
+            handle.seek(0)
+            if not handle.read(1):
+                handle.seek(0)
+                handle.write(b"\0")
+                handle.flush()
+            _lock_file(handle)
+        except OSError as exc:
+            raise FileExistsError(
+                f"Persistent registry is actively locked: {owner_path}. Inspect the recorded owner/process; "
+                "stale files alone are not a lock and neither file should be deleted while its owner is active."
+            ) from exc
+        # Keep owner metadata outside the byte-locked file so Windows operators
+        # can read it during an active operation. It is never used for unlocking.
+        with owner_path.open("w", encoding="utf-8") as owner:
+            json.dump({"owner": uuid4().hex, "pid": os.getpid()}, owner, ensure_ascii=False)
+            owner.flush()
+            os.fsync(owner.fileno())
         yield
     finally:
-        lock.unlink()
+        try:
+            if handle is not None:
+                # Descriptor close releases the OS lock even after a crash/exception.
+                handle.close()
+        finally:
+            thread_lock.release()
 
 
 def closed_source(config):
@@ -233,8 +278,11 @@ def assert_fresh(config, state):
             raise ValueError(f"Protected document changed; sync first: {name}")
 
 
-def project_protection(config_path, enl):
-    config = load_config(config_path)
+def project_protection(config_path, enl, *, config=None):
+    if config is None:
+        config = load_config(config_path)
+    elif Path(config.get("_path", "")).resolve() != Path(config_path).resolve():
+        raise ValueError("Verified project config object belongs to another path")
     if Path(enl).resolve() != Path(config["canonical_enl"]):
         raise ValueError("Project import source must be the configured canonical library")
     state = read_state(config)

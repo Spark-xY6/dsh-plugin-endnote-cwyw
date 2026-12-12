@@ -8,15 +8,15 @@ Handoff checks distinguish citation identity, available attachments, independent
 
 Keep one permanent project library and reusable local index. [Maintenance](skills/endnote-cwyw/references/persistent-library.md) protects actually cited IDs, otherwise selects the largest duplicate ID, retains verified replacement history and prepares missing-citation repairs. [Knowledge cards](skills/endnote-cwyw/references/knowledge-cards.md) use complete available full text; title/abstract cards are explicitly labelled fallbacks. Persistent local FTS5 search reuses unchanged rows. The optional [qualify profile](skills/endnote-cwyw/references/qualify-citations.md) asks once and defaults to postponing display-only polishing until the final version. The [interface map](skills/endnote-cwyw/references/interface-map.md) separates verified automation from UI fallback.
 
-## 0.7.0: persistent native jobs and fewer style dialogs
+## 0.8.0: queued native import and a closed CWYW acceptance loop
 
-After testing the original [EndNote for Word](https://github.com/felimet/endnote-for-word) interfaces, this release adds durable job IDs, a serial queue, a shared Windows mutex and optional MCP stdio tools. Exact candidate libraries remain required. Uncertain completion holds later jobs for review, without killing Office or blindly retrying.
+The existing bibliography importer now uses `endnote_submit_import` in the same persistent MCP queue as Word formatting, with shared job states, frozen inputs and interruption recovery. Candidate acceptance cross-binds the `.Data` tree, ENW input, before/readback snapshots, live database and input-to-new-ID mapping. The shared import path also compares every existing active and Trash row. Persistent-index writes now use a real OS byte lock, tested with a second Python process.
 
-![Actual read-only Word reopen after native formatting](docs/images/native-author-date.jpg)
+![Actual v0.8.0 final-page preview exported after a read-only Word reopen](docs/images/native-v080-author-date.png)
 
-Two public-copy jobs on Word 16 / EndNote 21 produced actual author–date citations, passed independent identity checks (2/2 each), ran sequentially and retained their status after restart, with no clicks during formatting. All 177 Python and two DSH tests passed. An initial adaptation changed the style name but retained numeric display; it was rejected and corrected by setting the existing native layout before the first macro. The old baseline required manual cancellation, so timings do not support a speedup ratio. The revised bounded dialog fallback has not been re-tested natively.
+On public copies under Word 16 / EndNote 21, **206 Python and two DSH tests passed**. A real MCP import survived restart from `queued` to `succeeded`, grew the active library 190→192 and added only IDs 2470/2471. Queued manifest and `.Data` mutations were rejected before Office started. The bounded fallback found the button labelled “确定” and posted exactly one click. This version also re-ran deletion → official refresh → reinsertion → read-only reopen: two citations, two references, no temporary citations, and the ordinary footer `PAGE` field rendered as `Page 1`. Both papers have all-page full-text cards; a fresh Python process reused them without updating search rows.
 
-[Measured results and limits](docs/native-interface-validation.md) · [Evidence](docs/native-interface-evidence.json) · [Queue and recovery](skills/endnote-cwyw/references/native-jobs.md) · [MIT attribution](THIRD_PARTY_NOTICES.md)
+These results cover this environment and small sample only. Candidate import success is not master publication, and static PASS does not replace native or visual checks. The 177 tests and native results from 0.7.0 remain historical and are not inherited here. [Full v0.8.0 validation and limits](docs/native-v080-validation.md) · [Machine-readable evidence](docs/native-v080-evidence.json) · [Queue and recovery](skills/endnote-cwyw/references/native-jobs.md) · [MIT attribution](THIRD_PARTY_NOTICES.md)
 
 ## Start even when you do not know where the library is
 
@@ -59,10 +59,10 @@ Reports separate structure, identity, media preservation, native formatting, reo
 
 ## Use it
 
-Native import and formatting require Windows Microsoft Word, EndNote Desktop and a compatible Python environment. The source version is 0.7.0; run `npm pack` in the repository root to build a local package. Versioned installers, standalone skills and checksums are listed on the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases). Install the package actually built or downloaded:
+Native import and formatting require Windows Microsoft Word, EndNote Desktop and a compatible Python environment. The source version is 0.8.0; run `npm pack` in the repository root to build a local package. Versioned installers, standalone skills and checksums are listed on the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases). Install the package actually built or downloaded:
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.7.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.8.0.tgz').Path
 ```
 
 Give your assistant the manuscript, PDF folder and `.enl` path. Save and close EndNote normally before native library operations. Read-only file checks do not launch Office.

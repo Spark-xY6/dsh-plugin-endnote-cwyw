@@ -8,15 +8,15 @@
 
 同一项目可以长期使用同一个库和索引。以后回来找文献，先搜索已有的全文、内容卡片和引用历史；维护时优先保留 Word 真正引用的记录，未引用的重复项保留最大 ID。经过核验的去重对应关系会留存，旧稿缺少记录时可追查并在副本上修复。
 
-## 0.7.0：让原生任务排队，减少样式弹窗
+## 0.8.0：原生导入统一排队，补齐全链路验收
 
-借鉴并实测 [EndNote for Word](https://github.com/felimet/endnote-for-word) 的原生接口后，新增持久任务队列、可查询的任务 ID、共享操作锁和可选 MCP stdio 入口。每次仍指定已确认的候选库；超时保存现场并暂停后续任务，人工处理后核对再接续。
+既有书目导入器现在通过 `endnote_submit_import` 进入同一个持久 MCP 队列，与 Word 格式化共享任务状态、冻结输入和中断恢复。候选接受会交叉核对 `.Data` 文件树、ENW、before/回读快照、实时数据库、输入到新增 ID 的映射；共享导入路径还会逐行保护 active 与 Trash 旧记录。索引写锁改为真实 OS 字节锁，并用第二个 Python 进程验证互斥。
 
-![新版输出在 Word 中只读重开的真实截图](docs/images/native-author-date.jpg)
+![v0.8.0 最终稿经 Word 只读重开后导出的真实预览](docs/images/native-v080-author-date.png)
 
-在 Word 16 / EndNote 21 的两套公开副本上，作者—年份样式真正生效，论文身份各 2/2 匹配，两项顺序执行且重启后记录保留，格式化时无需点击。177 项 Python 与 2 项 DSH 测试通过。首次融入曾出现“样式名变了、数字引文没变”，已修正调用顺序并保留反例；不能只凭样式名称判断成功。旧版弹窗尝试由用户取消，不能用其耗时计算加速倍数。修正后的弹窗备用点击路径尚未原生复测。
+在 Word 16 / EndNote 21 的公开副本上，当前版本通过 **206 项 Python、2 项 DSH 测试**。真实 MCP 导入任务经重启从 `queued` 到 `succeeded`，活跃记录 190→192，只新增 2470/2471；排队后 manifest 或 `.Data` 变化均在启动 Office 前阻断。标签为“确定”的备用弹窗路径已实测，只投递一次点击。当前版本还重新完成删引文→官方刷新→重插→只读重开，最终 2 引文、2 条书目、无临时引文，普通页脚 `PAGE` 域显示为 `Page 1`。两篇文献均建立并复用全页全文卡片，新进程检索不更新索引行。
 
-[完整实测与取舍](docs/native-interface-validation.md) · [机器回执](docs/native-interface-evidence.json) · [队列与人工恢复](skills/endnote-cwyw/references/native-jobs.md) · [MIT 来源归因](THIRD_PARTY_NOTICES.md)
+这些结果只覆盖本次环境和小型样例；候选导入成功不等于主库发布，静态 PASS 也不代替 Word 或视觉检查。0.7.0 的 177 项测试和原生接口结果保留为历史，不并入本轮计数。[完整 v0.8.0 实测与边界](docs/native-v080-validation.md) · [机器总回执](docs/native-v080-evidence.json) · [队列与人工恢复](skills/endnote-cwyw/references/native-jobs.md) · [MIT 来源归因](THIRD_PARTY_NOTICES.md)
 
 ## 不知道文献库在哪，也可以直接开始
 
@@ -74,10 +74,10 @@
 
 ## 怎么用
 
-原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。当前源码版本为 0.7.0，可在仓库根目录运行 `npm pack` 生成本地安装包；发布页提供插件包、独立技能包和校验文件。安装实际生成或下载的包：
+原生写库与格式化需要 Windows 上的 Microsoft Word、EndNote Desktop 和兼容 Python 环境。当前源码版本为 0.8.0，可在仓库根目录运行 `npm pack` 生成本地安装包；发布页提供插件包、独立技能包和校验文件。安装实际生成或下载的包：
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.7.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.8.0.tgz').Path
 ```
 
 把稿件、PDF 文件夹和 `.enl` 路径发给 AI 即可。进行原生库操作前，先正常保存并关闭 EndNote；只读文件检查不要求启动 Office。

@@ -398,6 +398,7 @@ def collect_com_report(document: object) -> dict[str, object]:
     ]
     data_fields = [field for field in fields if field["code"] == "ADDIN EN.CITE.DATA"]
     reference_lists = [field for field in fields if field["code"] == "ADDIN EN.REFLIST"]
+    ordinary_word_field_codes = [field["code"] for field in fields if not field["code"].startswith("ADDIN EN.")]
     bibliography = reference_lists[0]["result"] if reference_lists else ""
     entries = [line.strip() for line in bibliography.split("\r") if line.strip()]
     heading_detected = False
@@ -416,6 +417,7 @@ def collect_com_report(document: object) -> dict[str, object]:
         "all_main_citations_superscript": bool(main)
         and all(field["superscript"] == -1 for field in main),
         "citation_results": [field["result"] for field in main],
+        "ordinary_word_field_codes": ordinary_word_field_codes,
         "style_name": document_style(document),
     }
 

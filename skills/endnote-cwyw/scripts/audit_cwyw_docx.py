@@ -327,6 +327,7 @@ def parse_fields(document_xml: bytes) -> dict[str, object]:
     ]
     data_fields = [field for field in fields if field["code"] == "ADDIN EN.CITE.DATA"]
     reference_lists = [field for field in fields if field["code"] == "ADDIN EN.REFLIST"]
+    ordinary_word_field_codes = [field["code"] for field in fields if not field["code"].startswith("ADDIN EN.")]
     bibliography_heading_detected = False
     bibliography_entry_count = 0
     if reference_lists:
@@ -350,6 +351,7 @@ def parse_fields(document_xml: bytes) -> dict[str, object]:
         "bibliography_heading_detected": bibliography_heading_detected,
         "bibliography_entry_count": bibliography_entry_count,
         "citation_results": [field["result"] for field in main],
+        "ordinary_word_field_codes": ordinary_word_field_codes,
         "main_fields_with_endnote_metadata": sum(
             bool(field["has_endnote_xml"]) for field in main
         ),
@@ -646,6 +648,13 @@ def audit(
 
     public_fields = dict(fields)
     public_fields.pop("all_fields", None)
+    ordinary_word_fields = []
+    for name in sorted(members):
+        if not re.fullmatch(r"word/(?:document|header\d+|footer\d+|footnotes|endnotes)\.xml", name) or name in xml_errors:
+            continue
+        for field in parse_fields(members[name])["all_fields"]:
+            if not field["code"].startswith("ADDIN EN."):
+                ordinary_word_fields.append({"part": name, "code": field["code"], "result": field["result"]})
     return {
         "status": "PASS" if checks and all(checks.values()) else "FAIL",
         "status_scope": "requested_static_checks_only",
@@ -659,6 +668,7 @@ def audit(
         "missing_relationship_targets": missing_relationships,
         "opc_errors": opc_errors,
         "fields": public_fields,
+        "ordinary_word_fields": ordinary_word_fields,
         "settings": settings,
         "checks": checks,
         "package_diff": package_diff,

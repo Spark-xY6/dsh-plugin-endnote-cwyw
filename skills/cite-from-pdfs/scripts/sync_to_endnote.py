@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
-from contextlib import closing
+from contextlib import closing, contextmanager
 from ctypes import wintypes
 import hashlib
 import json
@@ -89,6 +89,13 @@ def tree_hashes(root):
     return files
 
 
+def tree_digest(root):
+    """Commit to every relative filename and byte stream below a library .Data tree."""
+    files = tree_hashes(Path(root))
+    encoded = json.dumps(files, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def read_contents(snapshot):
     with closing(sqlite3.connect(snapshot.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
         groups = dict((rid, (spec, members)) for rid, spec, members in conn.execute("SELECT group_id, spec, members FROM groups"))
@@ -96,10 +103,56 @@ def read_contents(snapshot):
     return groups, attachments
 
 
+def read_raw_ref_rows(snapshot):
+    with closing(sqlite3.connect(Path(snapshot).resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = {}
+        for row in conn.execute("SELECT * FROM refs"):
+            rid = str(int(row["id"]))
+            if rid in rows:
+                raise RuntimeError("Duplicate raw EndNote record ID")
+            rows[rid] = dict(row)
+    return rows
+
+
+def verify_raw_records_preserved(before, final, new_record_ids):
+    """Shared active+Trash protection for every sync_candidate caller."""
+    before_rows, final_rows = read_raw_ref_rows(before), read_raw_ref_rows(final)
+    new_ids = {str(rid) for rid in new_record_ids}
+    if set(final_rows) - set(before_rows) != new_ids:
+        raise RuntimeError("Native import created or removed an unexpected active/Trash record")
+    for rid, row in before_rows.items():
+        if rid not in final_rows or final_rows[rid] != row:
+            raise RuntimeError(f"Native import changed or removed pre-existing raw record #{rid}")
+
+
+@contextmanager
+def import_file_read_lease(path):
+    """Allow native reads but no write/delete sharing for the frozen ENW on Windows."""
+    path = Path(path).resolve(strict=True)
+    if os.name == "nt":
+        import win32file
+        handle = win32file.CreateFile(
+            str(path), win32file.GENERIC_READ, win32file.FILE_SHARE_READ, None,
+            win32file.OPEN_EXISTING, win32file.FILE_ATTRIBUTE_NORMAL, None,
+        )
+        try:
+            yield
+        finally:
+            handle.Close()
+    else:
+        with path.open("rb") as handle:
+            yield
+
+
 def verify_library_contents(before, final, candidate, imported, old_pdf_hashes):
     before_groups, before_attachments = read_contents(before)
     final_groups, final_attachments = read_contents(final)
-    if before_groups != final_groups or not before_attachments.issubset(final_attachments):
+    new_ids = set(imported)
+    # Existing records, including Trash, keep their exact attachment-link set.
+    # Only the verified new record IDs may introduce new links.
+    final_existing_attachments = {row for row in final_attachments if row[0] not in new_ids}
+    if before_groups != final_groups or before_attachments != final_existing_attachments:
         raise RuntimeError("A pre-existing group or attachment link changed")
     pdf_root = (candidate.with_suffix(".Data") / "PDF").resolve()
     pdf_hashes = tree_hashes(pdf_root)
@@ -118,7 +171,7 @@ def verify_library_contents(before, final, candidate, imported, old_pdf_hashes):
             raise RuntimeError(f"Imported record #{rid} lacks its verified PDF attachment")
 
 
-def create_library_candidate(source, candidate_dir):
+def create_library_candidate(source, candidate_dir, expected_data_tree_sha256=None):
     require_closed_endnote()
     source = source.resolve(strict=True)
     candidate_dir = check_work_path(candidate_dir)
@@ -127,6 +180,9 @@ def create_library_candidate(source, candidate_dir):
         raise ValueError("Candidate must be outside the source .Data directory")
     signature = (sha256_file(source), sha256_file(sdb_path_for_enl(source)))
     tree = tree_hashes(data)
+    actual_tree_sha256 = hashlib.sha256(json.dumps(tree, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+    if expected_data_tree_sha256 is not None and actual_tree_sha256.casefold() != str(expected_data_tree_sha256).casefold():
+        raise ValueError("Canonical .Data tree changed after import planning; no candidate was created")
     candidate_dir.mkdir()
     candidate = candidate_dir / f"{source.stem[:35]}-CWYW-{uuid4().hex[:10]}.enl"
     shutil.copy2(source, candidate)
@@ -135,8 +191,8 @@ def create_library_candidate(source, candidate_dir):
     for enl in (source, candidate):
         if signature != (sha256_file(enl), sha256_file(sdb_path_for_enl(enl))):
             raise RuntimeError(f"Library changed during copy: {enl}")
-    if tree_hashes(candidate.with_suffix(".Data")) != tree:
-        raise RuntimeError("Candidate copy differs from source library files")
+    if tree_hashes(data) != tree or tree_hashes(candidate.with_suffix(".Data")) != tree:
+        raise RuntimeError("Candidate copy differs from the frozen source library files")
     return candidate, signature
 
 
@@ -500,7 +556,8 @@ def plan_import(items, records, preferred=(), library_id=None):
 
 
 def sync_candidate(source, candidate_dir, items, work_dir, preferred=(), expected_signature=None,
-                   import_formatter=format_enw_entry):
+                   import_formatter=format_enw_entry, import_timeout=40.0, expected_data_tree_sha256=None,
+                   expected_delta_enw_sha256=None):
     require_closed_endnote()
     source = source.resolve(strict=True)
     before = copy_sdb_snapshot(source, work_dir / "before.eni")
@@ -511,18 +568,37 @@ def sync_candidate(source, candidate_dir, items, work_dir, preferred=(), expecte
     signature = (sha256_file(source), sha256_file(before))
     if expected_signature is not None and expected_signature != signature:
         raise RuntimeError("EndNote source changed during citation planning")
-    candidate, copied_signature = create_library_candidate(source, candidate_dir)
+    candidate, copied_signature = create_library_candidate(
+        source, candidate_dir, expected_data_tree_sha256=expected_data_tree_sha256
+    )
     if signature != copied_signature:
         raise RuntimeError("EndNote source changed between snapshot and copy")
     import_info = None
+    enw = None
+    actual_delta_sha256 = None
     new_ids = set()
     after_records = records
     imported = {}
     if pending:
         enw = work_dir / "delta_import.enw"
+        delta_bytes = "".join(import_formatter(item) for item in pending.values()).encode("utf-8")
+        actual_delta_sha256 = hashlib.sha256(delta_bytes).hexdigest()
+        if expected_delta_enw_sha256 is not None and actual_delta_sha256.casefold() != str(expected_delta_enw_sha256).casefold():
+            raise ValueError("Actual missing-only ENW bytes differ from the frozen import plan; EndNote was not started")
         with enw.open("xb") as handle:
-            handle.write("".join(import_formatter(item) for item in pending.values()).encode("utf-8"))
-        import_info = run_endnote_import(candidate, enw)
+            handle.write(delta_bytes)
+            handle.flush()
+            os.fsync(handle.fileno())
+        disk_delta_sha256 = sha256_file(enw)
+        if disk_delta_sha256.casefold() != actual_delta_sha256.casefold():
+            raise RuntimeError("Delta ENW on disk differs from its frozen bytes before EndNote started")
+        if type(import_timeout) not in (int, float) or not 5 <= import_timeout <= 1800:
+            raise ValueError("import_timeout must be between 5 and 1800 seconds")
+        # The lease denies write/delete sharing while EndNote reads the frozen file.
+        with import_file_read_lease(enw):
+            import_info = run_endnote_import(candidate, enw, import_timeout)
+        if sha256_file(enw).casefold() != actual_delta_sha256.casefold():
+            raise RuntimeError("Delta ENW changed during native import; candidate requires review")
         if not import_info["cleanly_closed"]:
             raise RuntimeError("EndNote import process did not close cleanly; candidate not accepted")
         require_closed_endnote()
@@ -539,7 +615,15 @@ def sync_candidate(source, candidate_dir, items, work_dir, preferred=(), expecte
             raise RuntimeError("Imported IDs do not uniquely identify the proposed new works")
         resolved.update({key: canonical[alias] for key, alias in aliases.items()})
         imported = {canonical[key]: item for key, item in pending.items()}
-    verify_library_contents(before, after if pending else before, candidate, imported, old_pdf_hashes)
+    readback = after if pending else before
+    readback_sha256 = sha256_file(readback)
+    candidate_database = sdb_path_for_enl(candidate)
+    if sha256_file(candidate_database) != readback_sha256:
+        raise RuntimeError("Live candidate database differs from the metadata readback snapshot")
+    # Shared protection: every caller (bibliography queue and apply_citations)
+    # must reject changed/deleted/restored raw rows, including Trash-only edits.
+    verify_raw_records_preserved(before, readback, new_ids)
+    verify_library_contents(before, readback, candidate, imported, old_pdf_hashes)
 
     rows = {}
     for key, rid in resolved.items():
@@ -554,10 +638,25 @@ def sync_candidate(source, candidate_dir, items, work_dir, preferred=(), expecte
         }
     if signature != (sha256_file(source), sha256_file(sdb_path_for_enl(source))):
         raise RuntimeError("Source library changed during candidate import")
+    if expected_data_tree_sha256 is not None and tree_digest(source.with_suffix(".Data")).casefold() != str(expected_data_tree_sha256).casefold():
+        raise RuntimeError("Canonical .Data tree changed during candidate import")
+    if sha256_file(candidate_database) != readback_sha256 or sha256_file(readback) != readback_sha256:
+        raise RuntimeError("Candidate/readback database binding changed before receipt creation")
+    if sha256_file(before) != signature[1]:
+        raise RuntimeError("Before snapshot changed during native import; baseline is no longer trustworthy")
+    if pending and (enw is None or sha256_file(enw).casefold() != str(actual_delta_sha256).casefold()):
+        raise RuntimeError("Frozen delta ENW is not intact at receipt creation")
     return {
         "status": "PASS",
         "enl_path": str(candidate),
         "library_id": library_id,
+        "readback_snapshot_path": str(readback),
+        "readback_snapshot_sha256": readback_sha256,
+        "candidate_database_sha256": sha256_file(candidate_database),
+        "before_snapshot_path": str(before),
+        "before_snapshot_sha256": signature[1],
+        "delta_enw_path": str(enw) if enw is not None else None,
+        "delta_enw_sha256": actual_delta_sha256,
         "source_signature": list(signature),
         "before_active_count": len(records),
         "after_active_count": len(after_records),

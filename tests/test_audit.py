@@ -219,6 +219,33 @@ class AuditTests(unittest.TestCase):
                 self.assertEqual(result["status"], "FAIL")
                 self.assertFalse(result["checks"]["opc_structure"])
 
+    def test_regular_page_field_is_not_an_endnote_citation(self):
+        xml = ('<w:document xmlns:w="' + W + '"><w:body>'
+               + field("ADDIN EN.CITE " + metadata(), "1")
+               + field("PAGE", "1")
+               + field("ADDIN EN.REFLIST", "1. An invented bibliography entry.")
+               + '</w:body></w:document>').encode()
+        result = parse_fields(xml)
+        self.assertTrue(result["balanced_field_stack"])
+        self.assertEqual(result["ordinary_word_field_codes"], ["PAGE"])
+        self.assertEqual(result["main_citation_fields"], 1)
+        self.assertEqual(result["reference_list_fields"], 1)
+        self.assertEqual(result["record_ids_from_fields"], [7])
+        footer = ('<w:ftr xmlns:w="' + W + '">' + field("PAGE \\* MERGEFORMAT", "1") + '</w:ftr>').encode()
+        content_types = CONTENT_TYPES.replace("</Types>", '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>')
+        relationships = ('<Relationships xmlns="' + R + '">'
+                         f'<Relationship Id="rSettings" Type="{OFFICE_REL}settings" Target="settings.xml"/>'
+                         f'<Relationship Id="rFooter" Type="{OFFICE_REL}footer" Target="footer1.xml"/>'
+                         '</Relationships>')
+        packaged = audit(document(self.root / "page-footer.docx", extra={
+            "word/footer1.xml": footer,
+            "[Content_Types].xml": content_types.encode(),
+            "word/_rels/document.xml.rels": relationships.encode(),
+        }))
+        self.assertEqual(packaged["status"], "PASS")
+        self.assertEqual(packaged["ordinary_word_fields"], [{"part": "word/footer1.xml", "code": "PAGE \\* MERGEFORMAT", "result": "1"}])
+        self.assertEqual(packaged["fields"]["main_citation_fields"], 1)
+
     def test_unmatched_field_end_is_not_balanced(self):
         xml = ('<w:document xmlns:w="' + W + '"><w:p><w:r>'
                '<w:fldChar w:fldCharType="end"/></w:r></w:p></w:document>').encode()

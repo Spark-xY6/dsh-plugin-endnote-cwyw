@@ -223,7 +223,8 @@ class CitationTests(unittest.TestCase):
         original = [sha256_file(source), sha256_file(db)]
         destination = self.root / "delivery"
 
-        def interrupt(candidate, _import_file):
+        def interrupt(candidate, _import_file, timeout):
+            self.assertEqual(timeout, 40.0)
             self.assertTrue(candidate.resolve(strict=True).is_relative_to(self.root), "candidate is outside the test root")
             self.assertNotEqual(candidate, source)
             candidate.write_bytes(b"interrupted candidate")

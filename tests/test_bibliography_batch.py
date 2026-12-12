@@ -94,7 +94,8 @@ class BatchTests(unittest.TestCase):
         self.assertEqual((result["requested_count"], result["resolved_count"], result["unique_count"]), (2, 2, 1))
         self.assertEqual(result["status"], "READY")
         manifest = self.root / "batch/manifest.json"
-        batch.read_manifest(manifest)
+        _, manifest_sha256 = batch.read_manifest(manifest, return_sha256=True)
+        self.assertEqual(manifest_sha256, batch.hashlib.sha256(manifest.read_bytes()).hexdigest())
         self.assertEqual((manifest.parent / "pubmed.nbib").read_text(encoding="utf-8").count("PMID-"), 1)
         self.assertTrue(list((Path(self.config["index_dir"]) / "bibliography-history").glob("*.json")))
 
@@ -118,6 +119,7 @@ class BatchTests(unittest.TestCase):
         registry.sync(self.config)
         before = registry.closed_source(self.config)
         plan, _, preferred = batch.import_plan(self.config, self.root / "batch/manifest.json")
+        self.assertEqual(plan["manifest_sha256"], batch.hashlib.sha256((self.root / "batch/manifest.json").read_bytes()).hexdigest())
         self.assertEqual(preferred, {1})
         self.assertEqual(plan["existing"], {"ref-00001": 1})
         self.assertEqual(plan["new_unique_count"], 0)
@@ -196,16 +198,51 @@ class BatchTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             batch.verify_imported_metadata(expected, dict(actual, raw={"author": expected["authors"][0]}))
 
+    def test_existing_raw_rows_and_trash_must_survive_native_import(self):
+        before = {"library_id": "library", "records": {
+            "1": {"raw": {"id": 1, "title": "active", "notes": "keep"}},
+            "2": {"raw": {"id": 2, "title": "trash", "trash_state": 1}},
+        }}
+        after = copy.deepcopy(before)
+        after["records"]["3"] = {"raw": {"id": 3, "title": "new"}}
+        batch.verify_preserved_raw_records(before, after, {3})
+        changed = copy.deepcopy(after)
+        changed["records"]["1"]["raw"]["notes"] = "mutated"
+        with self.assertRaisesRegex(RuntimeError, "raw record #1"):
+            batch.verify_preserved_raw_records(before, changed, {3})
+        changed = copy.deepcopy(after)
+        del changed["records"]["2"]
+        with self.assertRaisesRegex(RuntimeError, "raw record #2"):
+            batch.verify_preserved_raw_records(before, changed, {3})
+        changed = copy.deepcopy(after)
+        changed["records"]["4"] = {"raw": {"id": 4, "title": "unexpected Trash"}}
+        with self.assertRaisesRegex(RuntimeError, "unexpected active or Trash"):
+            batch.verify_preserved_raw_records(before, changed, {3})
+
     def test_candidate_bridge_passes_real_source_keys_and_preserves_master(self):
         raw = nbib(doi="10.5555/handoff-demo", title=TITLE).replace("\n      with a continuation.", "")
         self.collect(raw)
         registry.sync(self.config)
         before = registry.closed_source(self.config)
-        def fake_import(source, candidate, items, work, preferred, expected_signature, import_formatter):
+        def fake_import(source, candidate, items, work, preferred, expected_signature, import_formatter, import_timeout,
+                        expected_data_tree_sha256, expected_delta_enw_sha256):
             self.assertEqual(expected_signature, (before["enl_sha256"].upper(), before["database_sha256"].upper()))
             self.assertIs(import_formatter, batch.format_enw)
+            self.assertEqual(import_timeout, 40.0)
+            self.assertEqual(expected_data_tree_sha256, batch.tree_digest(self.enl.with_suffix(".Data")))
+            self.assertEqual(expected_delta_enw_sha256, batch.hashlib.sha256(b"").hexdigest())
             shutil.copy2(before["database"], work / "before.eni")
-            return {"new_record_ids": [], "by_pdf_id": {"ref-00001": {"record_id": 1}}}
+            candidate_database = candidate / "reuse.Data/sdb/sdb.eni"
+            candidate_database.parent.mkdir(parents=True)
+            candidate_enl = candidate / "reuse.enl"
+            shutil.copy2(self.enl, candidate_enl)
+            shutil.copy2(before["database"], candidate_database)
+            readback_sha256 = registry.digest(work / "before.eni")
+            return {"status": "PASS", "new_record_ids": [], "by_pdf_id": {"ref-00001": {"record_id": 1}},
+                    "enl_path": str(candidate_enl), "readback_snapshot_path": str(work / "before.eni"),
+                    "readback_snapshot_sha256": readback_sha256, "candidate_database_sha256": readback_sha256,
+                    "before_snapshot_path": str(work / "before.eni"), "before_snapshot_sha256": before["database_sha256"],
+                    "delta_enw_path": None, "delta_enw_sha256": None}
         with patch.object(batch, "sync_candidate", side_effect=fake_import):
             result = batch.import_candidate(self.config, self.root / "batch/manifest.json", self.root / "candidate")
         self.assertFalse(result["master_published"])

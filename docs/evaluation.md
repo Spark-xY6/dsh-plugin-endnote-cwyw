@@ -1,10 +1,14 @@
 # 验收记录：按版本与检查范围阅读
 
-**历史桌面测试证明对应历史版本完成过原生操作；当前版本必须有自己的测试回执。** 文件结构、论文身份、附件、Word 格式化、关闭重开和删引重插各自记录，不能相互代替。[机器可读记录](evaluation.json) · [中文 HTML](evaluation.html)
+**历史桌面测试证明对应历史版本完成过原生操作；当前版本必须有自己的测试回执。** 文件结构、论文身份、附件、Word 格式化、关闭重开和删引重插各自记录，不能相互代替。[本轮机器总回执](native-v080-evidence.json) · [历史汇总](evaluation.json) · [中文 HTML](evaluation.html)
 
 ## 当前版本
 
-0.7.0 的真实接口与持久队列验证见[完整报告](native-interface-validation.md)和[精确源码/输出回执](native-interface-evidence.json)：177 项 Python、2 项 DSH 测试通过，两份公开副本的作者—年份显示与身份核验通过，任务顺序和重启保留通过。首次融入的显示反例、旧版人工取消和未复测的弹窗备用路径均保留。三项社区路线判断的[人改记录](community-human-review.md)与技术机审分开。
+0.8.0 的[完整验收报告](native-v080-validation.md)与[精确源码/输入/输出回执](native-v080-evidence.json)独立记录本轮结果：206 项 Python、2 项 DSH 测试通过；真实持久 MCP 导入在重启后完成，manifest 与 `.Data` 排队篡改被启动前阻断；标签备用点击、删引→官方刷新→重插→只读重开、普通 `PAGE` 页脚、两篇全页全文卡片及跨进程检索复用均重新验收。最终 DOCX、候选库、原始 JSON 与 27 个生产文件的 SHA-256 已交叉绑定。候选导入成功不等于主库发布；所有环境与样例边界见报告。
+
+## 历史版本：0.7.0
+
+0.7.0 的[真实接口与持久队列验证](native-interface-validation.md)及[历史机器回执](native-interface-evidence.json)保留原版本归属：177 项 Python、2 项 DSH 测试，两份公开副本的作者—年份显示与身份核验，任务顺序和重启保留。它们不并入 0.8.0 的测试计数或原生 PASS。首次融入的显示反例、旧版人工取消和当时尚未复测的弹窗备用路径仍作为历史限制保留；0.8.0 对备用路径的新实测见上节。三项社区路线判断的[人改记录](community-human-review.md)与技术机审分开。
 
 0.6.0 的找库检查见[首次使用实测](onboarding-validation.md)；0.5.0 的[长期维护](maintenance-validation.md)与[人工接续](manual-handoff-validation.md)保留原版本归属。
 

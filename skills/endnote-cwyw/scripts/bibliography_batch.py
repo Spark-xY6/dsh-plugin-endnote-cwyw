@@ -26,7 +26,7 @@ from lxml import etree
 import library_registry as registry
 from _common import check_work_path, normalize_author_family, normalize_doi, normalize_title
 from reference_identity import IdentityReview, RecordIndex
-from sync_to_endnote import plan_import, sync_candidate
+from sync_to_endnote import plan_import, sync_candidate, tree_digest
 
 SCHEMA = "endnote-bibliography-batch/1"
 TOOL = "endnote_cwyw"
@@ -535,9 +535,11 @@ def collect(config, input_path, output_dir, client):
     return value
 
 
-def read_manifest(path):
+def read_manifest(path, *, return_sha256=False):
     path = Path(path).resolve(strict=True)
-    value = json.loads(path.read_text(encoding="utf-8"))
+    raw = path.read_bytes()
+    manifest_sha256 = hashlib.sha256(raw).hexdigest()
+    value = json.loads(raw.decode("utf-8"))
     verify_seal(value)
     if value.get("schema") != SCHEMA or value.get("status") != "READY":
         raise ValueError("Resolve every requested record before importing this batch")
@@ -552,20 +554,45 @@ def read_manifest(path):
     canonical, aliases, merged = canonicalize(value["items"])
     if list(canonical.values()) != value["canonical_items"] or aliases != value["aliases"] or merged != value["merged_missing_fields"]:
         raise ValueError("Canonical metadata or duplicate accounting changed")
-    return value
+    references = path.parent / "references.enw"
+    expected_export = "".join(format_enw(record) for record in value["canonical_items"]).encode("utf-8")
+    if hashlib.sha256(expected_export).hexdigest() != registry.digest(references):
+        raise ValueError("references.enw is not the current deterministic export of the sealed canonical items")
+    return (value, manifest_sha256) if return_sha256 else value
+
+
+def delta_enw_sha256(plan, batch):
+    """Hash the exact missing-only import bytes in native planning order."""
+    by_id = {item["pdf_id"]: item for item in batch["canonical_items"]}
+    if set(by_id) != set(plan["input_to_canonical"].values()):
+        raise ValueError("Canonical item IDs do not match the frozen input mapping")
+    payload = "".join(format_enw(by_id[item_id]) for item_id in plan["pending_item_ids"]).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def verify_preserved_raw_records(before, after, new_record_ids):
+    """Require every old active/Trash raw row to survive byte-for-byte as decoded values."""
+    new_ids = {str(rid) for rid in new_record_ids}
+    if after.get("library_id") != before.get("library_id"):
+        raise RuntimeError("Native import changed the candidate library identity")
+    if set(after.get("records", {})) - set(before.get("records", {})) != new_ids:
+        raise RuntimeError("Native import created an unexpected active or Trash record set")
+    for rid, row in before.get("records", {}).items():
+        if rid not in after.get("records", {}) or after["records"][rid].get("raw") != row.get("raw"):
+            raise RuntimeError(f"Native import changed or removed pre-existing raw record #{rid}")
 
 
 def import_plan(config, manifest_path):
-    batch = read_manifest(manifest_path)
+    batch, manifest_sha256 = read_manifest(manifest_path, return_sha256=True)
     state = registry.read_state(config)
-    preferred, protection = registry.project_protection(config["_path"], config["canonical_enl"])
+    preferred, protection = registry.project_protection(config["_path"], config["canonical_enl"], config=config)
     active = {int(k): r for k, r in state["library"]["records"].items() if r["trash_state"] == 0}
     trash = {int(k): r for k, r in state["library"]["records"].items() if r["trash_state"] != 0}
     resolved, pending, aliases = plan_import(batch["canonical_items"], active, preferred, state["library"]["library_id"])
     for item in pending.values():
         if RecordIndex(trash).match(item) is not None:
             raise Review("A requested paper is already in Trash; review restoration before creating a new ID")
-    return seal({"status": "PLANNED", "manifest_sha256": registry.digest(manifest_path),
+    return seal({"status": "PLANNED", "manifest_sha256": manifest_sha256,
                  "source": state["source"], "protected_hashes": protection,
                  "requested_count": batch["requested_count"], "existing": resolved,
                  "new_unique_count": len(pending), "pending_item_ids": list(pending), "aliases": aliases,
@@ -573,29 +600,74 @@ def import_plan(config, manifest_path):
                  "dedup_before": registry.plan_dedup(state), "native_import": "NOT_RUN"}), batch, preferred
 
 
-def import_candidate(config, manifest_path, output_dir):
+def import_candidate(config, manifest_path, output_dir, *, expected_plan=None, import_timeout=40.0,
+                     expected_data_tree_sha256=None, expected_delta_enw_sha256=None):
     plan, batch, preferred = import_plan(config, manifest_path)
+    if expected_plan is not None and plan != expected_plan:
+        raise ValueError("Import plan changed after queue submission; no candidate import started")
+    source = Path(config["canonical_enl"])
+    data_tree_sha256 = tree_digest(source.with_suffix(".Data"))
+    actual_delta_enw_sha256 = delta_enw_sha256(plan, batch)
+    if expected_data_tree_sha256 is not None and data_tree_sha256.casefold() != str(expected_data_tree_sha256).casefold():
+        raise ValueError("Canonical .Data tree changed after queue submission; no candidate import started")
+    if expected_delta_enw_sha256 is not None and actual_delta_enw_sha256.casefold() != str(expected_delta_enw_sha256).casefold():
+        raise ValueError("Missing-only ENW plan changed after queue submission; no candidate import started")
     output_dir = work_path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=False)
     registry.write_json(output_dir / "plan-before.json", plan)
     work = output_dir / "audit"
     work.mkdir()
-    source = Path(config["canonical_enl"])
     result = sync_candidate(source, output_dir / "library", batch["canonical_items"], work, preferred,
                             expected_signature=(plan["source"]["enl_sha256"].upper(), plan["source"]["database_sha256"].upper()),
-                            import_formatter=format_enw)
+                            import_formatter=format_enw, import_timeout=import_timeout,
+                            expected_data_tree_sha256=data_tree_sha256,
+                            expected_delta_enw_sha256=actual_delta_enw_sha256)
     for path, digest in plan["protected_hashes"].items():
         if registry.digest(path) != digest:
             raise RuntimeError("A protected document or config changed during import; candidate not accepted")
     if registry.digest(manifest_path) != plan["manifest_sha256"]:
         raise RuntimeError("Batch changed during native import; candidate not accepted")
-    after = registry.read_snapshot(work / ("after.eni" if result["new_record_ids"] else "before.eni"))
+    if registry.closed_source(config) != plan["source"]:
+        raise RuntimeError("Canonical library changed during final readback; candidate not accepted")
+    manifest_file = Path(manifest_path).resolve()
+    for name, wanted in batch["artifacts"].items():
+        artifact = (manifest_file.parent / name).resolve(strict=True)
+        if artifact.parent != manifest_file.parent or registry.digest(artifact).casefold() != wanted.casefold():
+            raise RuntimeError(f"Batch artifact changed during native import: {name}")
+    if tree_digest(source.with_suffix(".Data")).casefold() != data_tree_sha256.casefold():
+        raise RuntimeError("Canonical .Data tree changed during native import; candidate not accepted")
+    readback_path = (work / ("after.eni" if result["new_record_ids"] else "before.eni")).resolve()
+    if Path(result.get("readback_snapshot_path", "")).resolve() != readback_path:
+        raise RuntimeError("Native readback snapshot escaped the candidate audit directory")
+    readback_sha256 = registry.digest(readback_path)
+    candidate_enl = Path(result["enl_path"]).resolve(strict=True)
+    candidate_database = candidate_enl.with_suffix(".Data") / "sdb/sdb.eni"
+    if (result.get("readback_snapshot_sha256", "").casefold() != readback_sha256
+            or result.get("candidate_database_sha256", "").casefold() != readback_sha256
+            or registry.digest(candidate_database) != readback_sha256):
+        raise RuntimeError("Live candidate database is not the snapshot that passed metadata readback")
+    before_path = (work / "before.eni").resolve()
+    if (registry.digest(before_path).casefold() != plan["source"]["database_sha256"].casefold()
+            or result.get("before_snapshot_sha256", "").casefold() != plan["source"]["database_sha256"].casefold()
+            or Path(result.get("before_snapshot_path", "")).resolve() != before_path):
+        raise RuntimeError("Before snapshot is not the frozen canonical database baseline")
+    if new_ids := set(result["new_record_ids"]):
+        delta_path = (work / "delta_import.enw").resolve()
+        if (registry.digest(delta_path).casefold() != actual_delta_enw_sha256.casefold()
+                or result.get("delta_enw_sha256", "").casefold() != actual_delta_enw_sha256.casefold()
+                or Path(result.get("delta_enw_path", "")).resolve() != delta_path):
+            raise RuntimeError("Native delta ENW on disk is not the frozen import byte stream")
+    before = registry.read_snapshot(before_path)
+    after = registry.read_snapshot(readback_path)
+    verify_preserved_raw_records(before, after, new_ids)
     for item in batch["canonical_items"]:
         rid = result["by_pdf_id"][item["pdf_id"]]["record_id"]
         if rid in result["new_record_ids"]:
             verify_imported_metadata(item, after["records"][str(rid)])
     state = copy.deepcopy(registry.read_state(config))
     state["library"] = after
+    if registry.digest(candidate_database) != readback_sha256:
+        raise RuntimeError("Candidate database changed before its receipt was sealed")
     value = seal({"status": "CANDIDATE_IMPORTED_REVIEW_REQUIRED", "plan": plan, "native_result": result,
                   "input_to_record_id": {key: result["by_pdf_id"][alias]["record_id"] for key, alias in batch["aliases"].items()},
                   "dedup_after": registry.plan_dedup(state), "master_published": False,

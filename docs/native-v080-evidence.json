@@ -1,0 +1,353 @@
+{
+  "schema": "endnote-cwyw-validation/1",
+  "version": "0.8.0",
+  "generated_utc": "2026-12-11T13:18:39.01104+08:00",
+  "status": "PASS_WITH_DECLARED_SCOPE",
+  "environment": {
+    "platform": "Windows 10.0.26300 x64",
+    "word": "Microsoft Word 16 (desktop COM)",
+    "endnote": "EndNote 21 (official ENFormatBibliography / ENFormatBibliographyDlg)",
+    "isolation": "public Sample Library copy and synthetic manuscript only; no user library or manuscript writes"
+  },
+  "offline_tests": {
+    "python": {
+      "passed": 206,
+      "failed": 0,
+      "command": "python -B -X utf8 -m unittest discover -s tests -p test_*.py"
+    },
+    "dsh": {
+      "passed": 2,
+      "failed": 0,
+      "command": "npm test"
+    }
+  },
+  "code_sha256": {
+    "package.json": "94df547bc30daf299d635d221d1ef63d6b4ff7beb63c065fc27124d6b4fc0968",
+    "package-lock.json": "1fe508ea602af3943b7a3b56983fce7e169a82f4e1c122d82c991e719906633d",
+    "index.js": "cbffa01f385d8ef146a462200b7953d146e4e3705ac7694b1b16e6ee18ae56d9",
+    "cordis.patch.yml": "ddd04bd964cfc2c4884231f49fb8f0746ecec6ed33c11c4e39b84fedf434a383",
+    "skills/cite-from-pdfs/scripts/_common.py": "6e2fba50edf7f9f621d9a3113cbd3864fce9298a4811d08bd15349ee6d101d03",
+    "skills/cite-from-pdfs/scripts/apply_citations.py": "a4f650da7f1d4bd4e5963d17cf28e1bc9dd7fb547a0be834d68e02f08f6860d0",
+    "skills/cite-from-pdfs/scripts/doctor.py": "9f270c980f668e7b0e25f708b0abe06a6ac81cc7cb32f5d193eedcb2af4e4ee6",
+    "skills/cite-from-pdfs/scripts/index_pdf_folder.py": "67bd93a5176afa0103936eb67c04503a9c28b54c45b6cf67e45348f27aa7877e",
+    "skills/cite-from-pdfs/scripts/inject_placeholders.py": "500823f984d2ead1eba553d2e8a452c5ec16c9f50ad2c2eefc2c71e4fcacaf79",
+    "skills/cite-from-pdfs/scripts/placement_evidence.py": "d26029e5e4424041b653fb5e209c79795713a4f79fd97b94b2d28ab3365b2d91",
+    "skills/cite-from-pdfs/scripts/preview_import.py": "349359748f2e49be22a6dcb598f5a485f33a6458c90a1fdbe54d4c56d0af0b54",
+    "skills/cite-from-pdfs/scripts/reference_identity.py": "dac848326ca1fad04e2474421aee8fbeb8cbc24efe99ff7e9a648bee95756e8c",
+    "skills/cite-from-pdfs/scripts/sync_to_endnote.py": "f9050e832f2c113a33bc70f8af8296611b8f0d10b74714772890f776ba832838",
+    "skills/endnote-cwyw/scripts/audit_cwyw_docx.py": "04c5a9182d329e6786b6d4098344d66520da87b7b7b9f51e406fc9a7326fec69",
+    "skills/endnote-cwyw/scripts/audit_handoff.py": "643b896d0b5c492ec24c901b8045c50d8ef2793a6817b924f1caeb3eb9b869ce",
+    "skills/endnote-cwyw/scripts/bibliography_batch.py": "d55d2159501390780896770b8dce2df95f37e5f78a96ab15600e2450ec5e4b93",
+    "skills/endnote-cwyw/scripts/discover_library.py": "8c2ccb245e9e167ac217df9adfd5230d736a4316e5e09a98fc16a1a9b4cc9570",
+    "skills/endnote-cwyw/scripts/endnote_window.py": "dc91fc674c820ae9d708fc3dbcc7f1c5f6824fe3dfb0f6262f2e285e5916c98a",
+    "skills/endnote-cwyw/scripts/format_cwyw.py": "cbfaa8d0378e56fda07872a319882d581fa5f29f799f51fbc61baae216ece303",
+    "skills/endnote-cwyw/scripts/inspect_endnote_snapshot.py": "40b9ad6209a4b1f0da5989d13557a4cc5ac01f25972d9f692444d16f05ac6dde",
+    "skills/endnote-cwyw/scripts/library_registry.py": "d63dcd1f58056ca710ff15dd5dba31bea44bf9ded71b516f8862a4545bf9f459",
+    "skills/endnote-cwyw/scripts/native_jobs.py": "8f6909ea12bdf619f3e26f4be1f3d062375b346e0fc6b185161613cb93445990",
+    "skills/endnote-cwyw/scripts/native_session.py": "b01f694b125b14e625a4d2cc62ab78143d8acd721a718edca952fc3e31516d4f",
+    "skills/endnote-cwyw/scripts/queued_import.py": "f4158b6fb0f0c7e5b5f247bd738027d0009345362d246c3ca3fb5a9e27b22d96",
+    "skills/endnote-cwyw/scripts/rebind_cwyw.py": "fc8aaabdac3e285211ddafd05507c871b62000cc87208b499553ced309c4030e",
+    "skills/cite-from-pdfs/SKILL.md": "a54fd37bec66c9d55cf399c442205eb4a6db7323013937aaca135bdd94705049",
+    "skills/endnote-cwyw/SKILL.md": "9c7077f5f5d18da19115e8ee15af7a326b6545b90df4bd5d2dba747549634c6d"
+  },
+  "native_import_mcp": {
+    "status": "PASS",
+    "states": [
+      "queued",
+      "running",
+      "succeeded"
+    ],
+    "state_at_restart": "queued",
+    "server_info": {
+      "name": "endnote-cwyw-jobs",
+      "version": "0.8.0"
+    },
+    "tools": [
+      "endnote_probe",
+      "endnote_submit_format",
+      "endnote_submit_import",
+      "endnote_job_status",
+      "endnote_cancel_queued",
+      "endnote_resolve_reviewed"
+    ],
+    "duplicate_after": "succeeded",
+    "new_record_ids": [
+      2470,
+      2471
+    ],
+    "before_active_count": 190,
+    "after_active_count": 192,
+    "input_to_record_id": {
+      "ref-00001": 2470,
+      "ref-00002": 2471
+    },
+    "candidate_status": "PASS",
+    "master_published": false,
+    "canonical_data_tree_sha256": null,
+    "before_snapshot_sha256": "4B3F99E35F9601E29F824C7641DFCE80DFD1AAE5F6C1753CE2E0D67682E7F0D4",
+    "readback_snapshot_sha256": "5E1C1CBCF8F2DDF5D24FAAB29391F77EEF7E37ADF56DBBD357616FEA9878E3FD",
+    "candidate_database_sha256": "5E1C1CBCF8F2DDF5D24FAAB29391F77EEF7E37ADF56DBBD357616FEA9878E3FD",
+    "delta_enw_sha256": "780989571b5f2bbb4ca890863ecea7b46290cdd4e42d5cd32b955e60ea792545",
+    "candidate_library": "delivery/import-v080-r3/library/Library-CWYW-0ac52817ea.enl",
+    "evidence": {
+      "path": "endnote-live-validation/native-import-mcp-e2e-r3.json",
+      "sha256": "58ae226141458f6bbc682d45c4ea4e512e9bd73137126d174ad9c8c3b9c4e1ce",
+      "bytes": 523027
+    },
+    "candidate_receipt": {
+      "path": "delivery/import-v080-r3/candidate-receipt.json",
+      "sha256": "b4493cc8e101d0198c7afcc654561f481366925e2bde83451ea5c2a93440a51b",
+      "bytes": 102213
+    }
+  },
+  "queued_mutation_negatives": {
+    "manifest": {
+      "status": "PASS",
+      "state": "failed_preflight",
+      "output_exists": false,
+      "evidence": {
+        "path": "endnote-live-validation/native-import-mutation-blocked-r3.json",
+        "sha256": "1b8928c9b6d8cfcbd069211aafa8113f50af8f84914dab9ccb8c121c452190e3",
+        "bytes": 62257
+      }
+    },
+    "canonical_data_tree": {
+      "status": "PASS",
+      "state": "failed_preflight",
+      "output_exists": false,
+      "master_unchanged": true,
+      "probe_removed": true,
+      "evidence": {
+        "path": "endnote-live-validation/native-import-tree-mutation-blocked-r3.json",
+        "sha256": "7770e1f8d3635ef85d9aff1cdb67a85319b1328b8b9a2ac6a0b9254cd6d50ea0",
+        "bytes": 848
+      }
+    }
+  },
+  "word_cwyw_chain": {
+    "fallback": {
+      "status": "PASS",
+      "bypassed_idok_lookups": 15,
+      "discovered": [
+        {
+          "id": 1,
+          "class": "Button",
+          "label": "确定"
+        }
+      ],
+      "bm_click_posts": [
+        {
+          "message": 245,
+          "wparam": 0,
+          "lparam": 0,
+          "label": "确定",
+          "id": 1,
+          "time": 1796917524.8530505
+        }
+      ],
+      "evidence": {
+        "path": "cwyw/fallback-instrumentation.json",
+        "sha256": "0c336e2b7cd90134865273f412d08b11b23ac6833a9ab9de171263d422cc11fd",
+        "bytes": 491
+      }
+    },
+    "delete_before_refresh": {
+      "status": "PASS",
+      "main_citations": 1,
+      "bibliography_entries_before_official_refresh": 2,
+      "output": {
+        "path": "cwyw/deleted-pre-refresh.docx",
+        "sha256": "694ac91a3b117d3c61ab2c45e09d77dfe148f0a6978050f9c6a62745f047decc",
+        "bytes": 34584
+      },
+      "evidence": {
+        "path": "endnote-live-validation/native-delete-pre-refresh.json",
+        "sha256": "6cad2f7db97099f5609538361dc46df67bee5ae04e572a722690526462dee97d",
+        "bytes": 3748
+      }
+    },
+    "official_refresh": {
+      "status": "PASS",
+      "main_citations": 1,
+      "bibliography_entries": 1,
+      "record_ids": [
+        2471
+      ],
+      "output": {
+        "path": "cwyw/deleted-refreshed.docx",
+        "sha256": "b538ef82a8445aad493b6839a191dcece39c0c8e33333f4fdac176f4615cf367",
+        "bytes": 30460
+      },
+      "evidence": {
+        "path": "cwyw/deleted-refresh-format.json",
+        "sha256": "3849eba9ece58665b5f428519aaec11639ad1914bcf38aa0d58638615dd17fe1",
+        "bytes": 6778
+      }
+    },
+    "reinsert_input": {
+      "status": "PASS",
+      "temporary_citations": 1,
+      "output": {
+        "path": "cwyw/reinserted-input.docx",
+        "sha256": "4e1dc4064675518ff4f09190935e34197f11b3c2eadbd51465fdd5042130c62e",
+        "bytes": 27328
+      },
+      "evidence": {
+        "path": "endnote-live-validation/native-reinsertion-input.json",
+        "sha256": "ae8fa17caed31f87c3d433a78f051ce0f7b6d17ef253644f29cbec41341f6add",
+        "bytes": 4076
+      }
+    },
+    "final_format": {
+      "status": "PASS",
+      "style": "Author-Date",
+      "main_citations": 2,
+      "bibliography_entries": 2,
+      "record_ids": [
+        2470,
+        2471
+      ],
+      "citation_results": [
+        "(Sandve, Nekrutenko et al. 2013)",
+        "(Wilson, Aruliah et al. 2014)"
+      ],
+      "ordinary_word_fields": [
+        {
+          "part": "word/footer1.xml",
+          "code": "PAGE  \\* MERGEFORMAT",
+          "result": "1"
+        }
+      ],
+      "output": {
+        "path": "cwyw/final-r3.docx",
+        "sha256": "b3c0abe624428d5e6ab592363165d87b80c99ff0fdc1b7195d954cfcc5168945",
+        "bytes": 31318
+      },
+      "evidence": {
+        "path": "cwyw/reinserted-final-format-r3.json",
+        "sha256": "c354d1d36cbe0599d8fc2c796469fb4cd462ce72225a8bd04a344a10b69e8b83",
+        "bytes": 6670
+      }
+    },
+    "read_only_reopen": {
+      "status": "PASS",
+      "read_only": true,
+      "hash_unchanged": true,
+      "reference_identity": "PASS",
+      "pages": 1,
+      "evidence": {
+        "path": "endnote-live-validation/native-final-reopen-r3.json",
+        "sha256": "6892512ed92c4a9630ed640b5deb22318701576549fd1c48a821e0637e8f62fe",
+        "bytes": 5453
+      },
+      "preview_pdf": {
+        "path": "cwyw/final-r3-preview.pdf",
+        "sha256": "854dacc09169fd4bf4975e4c3b9806ce7f580868307cd2d3f5ffaede6a2ca426",
+        "bytes": 151075
+      },
+      "preview_png": {
+        "path": "cwyw/final-r3-preview.png",
+        "sha256": "c55b5172953d7c0444ccc52530f30e6936d0219aa8e2fb66ea7b9c2d6a604b31",
+        "bytes": 73523
+      }
+    },
+    "visual_review": {
+      "status": "PASS",
+      "method": "read_image inspection of final-r3-preview.png after native PDF export",
+      "scope": "one small one-page manuscript only",
+      "observations": [
+        "two Author-Date in-text citations visible",
+        "two complete bibliography entries visible",
+        "ordinary PAGE footer rendered as Page 1",
+        "no observed truncation or overlap"
+      ]
+    }
+  },
+  "fulltext_cards": {
+    "status": "PASS",
+    "records": [
+      2470,
+      2471
+    ],
+    "basis_kind": "fulltext",
+    "card_status": "CURRENT",
+    "pdf_sha256": {
+      "sandve": [
+        "35648a3880bdd8bf30e8212a3847b7bd35f504ee5ccbd1ad3856d206acd181db"
+      ],
+      "wilson": [
+        "8e85cf1b7bc9738f152e16709105b8951cecbe8621b55933d17ecdf63f75ea47"
+      ]
+    },
+    "pages": {
+      "sandve": [
+        4
+      ],
+      "wilson": [
+        7
+      ]
+    },
+    "source_receipts": {
+      "sandve": "cards/index/card-sources/2470-c68ddd59024ecf7f87d3351c58b24a421b44a7bac2a6475713e285e4030231b6.json",
+      "wilson": "cards/index/card-sources/2471-000f64db285343191945a4326c6a1d99823d9c37975731abebc382e951571241.json"
+    },
+    "source_refresh_evidence": {
+      "path": "endnote-live-validation/fulltext-card-source-refresh-r2.json",
+      "sha256": "7dacfb4f90010b09f072c243b6c0a2b2f3af03f821c6a394c670a79a5be0c2a1",
+      "bytes": 1587
+    },
+    "annotations": {
+      "path": "endnote-live-validation/fulltext-cards-annotated.json",
+      "sha256": "a78c8be07346fb80e5c9261849d6749feae0c55e0e8babfc0fbba5aa5c84a05c",
+      "bytes": 17582
+    },
+    "visual_attestation": {
+      "path": "endnote-live-validation/fulltext-visual-attestation.json",
+      "sha256": "f61af5f2eddcbdb16d79a09b52ddcd8f4da458418b4d35dbb1e881870efd4d1d",
+      "bytes": 1984
+    },
+    "persistent_search": {
+      "status": "PASS",
+      "new_python_process": true,
+      "queries": {
+        "sandve": {
+          "rows_updated": 0,
+          "hits": 10,
+          "target_record": 2470
+        },
+        "wilson": {
+          "rows_updated": 0,
+          "hits": 1,
+          "target_record": 2471
+        }
+      },
+      "evidence": {
+        "path": "endnote-live-validation/fulltext-search-reuse.json",
+        "sha256": "4bf753feb8b4c9e16af1751329b83c5402a9b2aca4cdf7de7090a7f05169c22d",
+        "bytes": 17255
+      }
+    },
+    "scope": "every physical PDF page covered; exact in-page quotes rechecked by annotate; figures/tables visually attested; reused existing FTS5/BM25 search, no new vector-search concept"
+  },
+  "source_protection": {
+    "project_master_before": {
+      "enl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "database": "4b3f99e35f9601e29f824c7641dfce80dfd1aae5f6c1753ce2e0d67682e7f0d4"
+    },
+    "project_master_after": {
+      "enl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "database": "4b3f99e35f9601e29f824c7641dfce80dfd1aae5f6c1753ce2e0d67682e7f0d4"
+    },
+    "unchanged": true,
+    "office_processes_terminated_by_tests": false,
+    "existing_word_process_untouched": true
+  },
+  "limits": [
+    "Native results cover the stated Word 16 / EndNote 21 environment and a small public-copy manuscript, not every Office version or document shape.",
+    "Candidate import success is not master publication, native reopen or Word refresh; those are reported separately.",
+    "Raw-record protection covers decoded SQLite refs rows plus existing group, attachment-link and PDF checks, not every database table byte.",
+    "Hashes and read leases establish checks at their execution time; they are not a defence against malicious ABA restoration after verification.",
+    "Visual review covers the exported one-page final sample and the declared full-text pages; no human usability or retrieval-quality study was performed."
+  ],
+  "public_copy": "Source paths are repository-relative. Evidence paths are relative to the original validation folders. Local paths and machine-specific identifiers are omitted. File hashes refer to the original artifacts."
+}

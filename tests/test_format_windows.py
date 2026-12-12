@@ -25,6 +25,19 @@ class FormatWindowTests(unittest.TestCase):
                     formatter.main()
             self.assertFalse(destination.exists())
 
+    def test_collect_report_keeps_regular_page_field_outside_endnote_counts(self):
+        page = MagicMock()
+        page.Code.Text = " PAGE "
+        page.Result.Text = "1"
+        document = MagicMock()
+        document.Fields = [page]
+        document.Content.Text = "Regular page field only"
+        with patch.object(formatter, "document_style", return_value="Nature"):
+            report = formatter.collect_com_report(document)
+        self.assertEqual(report["ordinary_word_field_codes"], ["PAGE"])
+        self.assertEqual(report["main_citation_fields"], 0)
+        self.assertEqual(report["reference_list_fields"], 0)
+
     def test_target_lost_during_bind_does_not_close_an_unknown_window(self):
         with tempfile.TemporaryDirectory() as tmp:
             lib = Path(tmp) / "proposed.enl"

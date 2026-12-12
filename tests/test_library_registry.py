@@ -7,8 +7,10 @@ from pathlib import Path
 import shutil
 import sqlite3
 import struct
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from zipfile import ZipFile
 from unittest.mock import patch
@@ -277,14 +279,64 @@ class RegistryTests(unittest.TestCase):
 
     def test_writer_lock_and_identity_switch_refused(self):
         registry.sync(self.config)
-        lock = Path(self.config["index_dir"]) / "writer.lock"
-        lock.write_text("another-writer", encoding="utf-8")
-        with self.assertRaises(FileExistsError):
-            registry.sync(self.config)
-        lock.unlink()
+        active = registry.locked(self.config["index_dir"])
+        active.__enter__()
+        try:
+            with self.assertRaises(FileExistsError):
+                registry.sync(self.config)
+        finally:
+            active.__exit__(None, None, None)
         self.sql("UPDATE misc SET value='other-library-123'")
         with self.assertRaisesRegex(ValueError, "identity changed"):
             registry.sync(self.config)
+
+    def test_os_writer_lock_releases_without_unlink_or_replacement_race(self):
+        registry.sync(self.config)
+        lock = Path(self.config["index_dir"]) / "writer.lock"
+        first = registry.locked(self.config["index_dir"])
+        first.__enter__()
+        first_owner = json.loads(lock.read_text(encoding="utf-8"))["owner"]
+        with self.assertRaises(FileExistsError):
+            registry.locked(self.config["index_dir"]).__enter__()
+        first.__exit__(None, None, None)
+        second = registry.locked(self.config["index_dir"])
+        second.__enter__()
+        try:
+            self.assertNotEqual(json.loads(lock.read_text(encoding="utf-8"))["owner"], first_owner)
+        finally:
+            second.__exit__(None, None, None)
+        self.assertTrue(lock.is_file())
+        with registry.locked(self.config["index_dir"]):
+            pass
+        self.assertTrue(lock.is_file())
+
+    def test_os_writer_lock_blocks_a_second_python_process(self):
+        index = self.root / "cross-process-index"
+        ready = self.root / "child-lock-ready"
+        release = self.root / "child-lock-release"
+        scripts = str(Path(registry.__file__).resolve().parent)
+        code = (
+            "import sys,time; from pathlib import Path; "
+            "sys.path.insert(0,sys.argv[1]); import library_registry as r; "
+            "index,ready,release=map(Path,sys.argv[2:5]); "
+            "exec('with r.locked(index):\\n ready.write_text(\\\"locked\\\")\\n"
+            " while not release.exists(): time.sleep(.02)')"
+        )
+        child = subprocess.Popen([sys.executable, "-B", "-X", "utf8", "-c", code, scripts, str(index), str(ready), str(release)],
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            deadline = time.monotonic() + 10
+            while not ready.exists() and child.poll() is None and time.monotonic() < deadline:
+                time.sleep(.02)
+            self.assertTrue(ready.exists(), f"Child did not acquire OS lock: {child.stderr.read() if child.poll() is not None else 'timeout'}")
+            with self.assertRaises(FileExistsError):
+                registry.locked(index).__enter__()
+        finally:
+            release.write_text("release", encoding="utf-8")
+            stdout, stderr = child.communicate(timeout=10)
+        self.assertEqual(child.returncode, 0, stderr)
+        with registry.locked(index):
+            pass
 
     def test_fulltext_has_no_thirty_page_cap_and_search_index_reuses_rows(self):
         self.make_pdf(35)
