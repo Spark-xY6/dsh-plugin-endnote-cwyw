@@ -21,7 +21,7 @@ class MacTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
-        self.enl = self.root / 'Sample 测试 "library".enl'
+        self.enl = self.root / "Sample 测试 library.enl"
         self.enl.touch()
         self.db = _common.sdb_path_for_enl(self.enl)
         self.db.parent.mkdir(parents=True)
@@ -65,10 +65,12 @@ class MacTests(unittest.TestCase):
                 self.assertEqual(run.call_count, 1)
 
     def test_path_data_cannot_change_script(self):
+        # Exercise quoting in argv without creating a Windows-invalid filename.
+        quoted_path = self.root / 'Sample 测试 "library".enl'
         with patch.object(subprocess, "run", return_value=SimpleNamespace(stdout="matched\n", returncode=0)) as run:
-            self.assertEqual(mac.apple(mac._WINDOW, self.enl), "matched")
-            self.assertNotIn(str(self.enl), run.call_args.kwargs["input"])
-            self.assertEqual(run.call_args.args[0][-1], str(self.enl))
+            self.assertEqual(mac.apple(mac._WINDOW, quoted_path), "matched")
+            self.assertNotIn(str(quoted_path), run.call_args.kwargs["input"])
+            self.assertEqual(run.call_args.args[0][-1], str(quoted_path))
             self.assertFalse(run.call_args.kwargs.get("shell"))
 
     def test_timeout_dispatches_once(self):
