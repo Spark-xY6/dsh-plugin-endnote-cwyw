@@ -291,6 +291,9 @@ def audit_handoff(docx: Path, enl: Path, *, source_pdfs=None, require_cited_pdf=
         if require_cited_pdf:
             required["all_cited_records_have_internal_pdf"] = not attachments["cited_records_without_internal_pdf"]
         protected, historical_protected, protected_docs = set(cited), set(), []
+        citation_warnings = []
+        if word["decision"] == "REVIEW":
+            citation_warnings.append("Check possible citations outside fields in document_audit.verification.citation_review")
         contract = {"status": "UNVERIFIED", "reason": "No project config supplied", "role": role}
         fingerprints = {str(docx): doc_before}
         for observed in (library["frozen"], attachments["source_files"], attachments["checked_attachment_sha256"]):
@@ -310,7 +313,9 @@ def audit_handoff(docx: Path, enl: Path, *, source_pdfs=None, require_cited_pdf=
                 protected.update(ids)
                 historical_protected.update(ids)
                 protected_docs.append({"path": str(protected_doc), "sha256": fingerprints[str(protected_doc)],
-                                       "record_ids": ids, "status": proof["status"]})
+                                       "record_ids": ids, "status": proof["status"], "decision": proof["decision"]})
+                if proof["decision"] == "REVIEW":
+                    citation_warnings.append(f"Review citation markers in protected document: {protected_doc.name}")
                 if proof["status"] != "PASS":
                     contract_errors.append(f"Protected document does not resolve to candidate: {protected_doc.name}")
             available_names = [row["name"] for row in library["groups"].values()]
@@ -357,7 +362,7 @@ def audit_handoff(docx: Path, enl: Path, *, source_pdfs=None, require_cited_pdf=
             required["baseline_preservation"] = baseline_proof["status"] == "PASS"
         changed_inputs = [path for path, sha in fingerprints.items() if digest(Path(path)) != sha]
         required["inputs_unchanged_during_audit"] = not changed_inputs
-        warnings = list(attachments["warnings"])
+        warnings = citation_warnings + list(attachments["warnings"])
         if any(row["presence"] != "PRESENT" for row in attachments["links"]):
             warnings.append("Some existing attachment links are unavailable; see per-link presence states")
         if attachments["orphan_pdf_files"]:

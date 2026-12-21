@@ -18,6 +18,8 @@ from contextlib import closing
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from citation_review import compare_reviews, review
+
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
@@ -286,6 +288,7 @@ def parse_fields(document_xml: bytes, *, style: str | None = None) -> dict[str, 
                         )
                         stack.append(
                             {
+                                "begin_paragraph": paragraph_index,
                                 "code_parts": [],
                                 "data": decode_field_data(encoded),
                                 "separated": False,
@@ -333,6 +336,7 @@ def parse_fields(document_xml: bytes, *, style: str | None = None) -> dict[str, 
         ]
         fields.append(
             {
+                "begin_paragraph": field["begin_paragraph"],
                 "code": code,
                 "result": "".join(field["result_parts"]),
                 "result_paragraph_count": len(field["result_paragraphs"]),
@@ -582,6 +586,11 @@ def audit(
     notes_temp_count = count_notes_temporary_citations(members) if not xml_errors else 0
     if fields:
         fields["notes_temporary_citations_remaining"] = notes_temp_count
+    inventory = (
+        review(members, fields, TEMPORARY_CITATION_RE, BIBLIOGRAPHY_HEADINGS)
+        if fields and not xml_errors and bad_member is None and len(names) == len(set(names))
+        else {"status": "UNVERIFIED", "reason": "Malformed or ambiguous package"}
+    )
 
     field_ids = fields.get("record_ids_from_fields", [])
     settings_ids = settings.get("record_ids_from_settings", [])
@@ -626,6 +635,7 @@ def audit(
     if database is not None:
         checks["reference_identity"] = identity["status"] == "PASS"
     verification = {
+        "citation_review": inventory,
         "package_structure": {"status": "PASS" if structure_pass else "FAIL", "scope": "main_document_fields_and_package_integrity"},
         "reference_identity": identity,
         "media_preservation": {"status": "UNVERIFIED", "reason": "No frozen base DOCX supplied"},
@@ -640,6 +650,19 @@ def audit(
     package_diff: dict[str, object] | None = None
     if base is not None:
         base_names, base_members, base_bad_member = read_package(base)
+        baseline = {"status": "UNVERIFIED"}
+        if base_bad_member is None and len(set(base_names)) == len(base_names) and "word/document.xml" in base_members:
+            try:
+                previous_fields = parse_fields(base_members["word/document.xml"])
+                baseline = review(base_members, previous_fields, TEMPORARY_CITATION_RE, BIBLIOGRAPHY_HEADINGS)
+            except ET.ParseError:
+                pass  # A malformed base cannot supply a display comparison.
+        inventory["comparison"] = compare_reviews(baseline, inventory)
+        inventory["marker_status"] = inventory["status"]
+        if inventory["comparison"]["status"] == "UNVERIFIED":
+            inventory["status"] = "UNVERIFIED"
+        elif inventory["comparison"]["unpaired"]:
+            inventory["status"] = "REVIEW"
         shared = sorted(set(members) & set(base_members))
         changed = [name for name in shared if members[name] != base_members[name]]
         media_names = sorted(name for name in set(members) | set(base_members) if name.startswith("word/media/"))
@@ -686,8 +709,13 @@ def audit(
         for field in parse_fields(members[name])["all_fields"]:
             if not field["code"].startswith("ADDIN EN."):
                 ordinary_word_fields.append({"part": name, "code": field["code"], "result": field["result"]})
+    # Native formatters consume the existing strict status. A heuristic must not
+    # discard a correctly formatted candidate. The CLI and handoff use decision.
+    static_status = "PASS" if checks and all(checks.values()) else "FAIL"
     return {
-        "status": "PASS" if checks and all(checks.values()) else "FAIL",
+        "decision": "FAIL" if static_status == "FAIL" else
+                    "REVIEW" if inventory["status"] != "NO_CANDIDATES" else "PASS",
+        "status": static_status,
         "status_scope": "requested_static_checks_only",
         "verification": verification,
         "docx": str(docx),
@@ -723,12 +751,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--require-superscript", action="store_true")
     parser.add_argument("--restore-media-out", type=Path)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--review-only", action="store_true",
+                        help="Inventory citations without requiring live fields or a library. Optional --base and --report.")
     return parser
 
 
 def main() -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
-    args = build_parser().parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    parser = build_parser()
+    args = parser.parse_args()
+    if args.review_only and any(v is not None and v is not False for k, v in vars(args).items()
+                                if k not in {"docx", "base", "report", "review_only"}):
+        parser.error("--review-only accepts only --docx, --base and --report")
     docx = args.docx.resolve()
     base = args.base.resolve() if args.base else None
     if not docx.is_file():
@@ -771,15 +806,22 @@ def main() -> int:
             )
         else:
             result["restored_media_files"] = []
+    if args.review_only:
+        result = {**result["verification"]["citation_review"], "docx": str(docx),
+                  "sha256": result["sha256"], "base_sha256": (result["package_diff"] or {}).get("base_sha256")}
+    else:
+        result["static_status"] = result["status"]
+        result["status"] = result["decision"]
     rendered = json.dumps(result, ensure_ascii=False, indent=2)
     if args.report:
         report = args.report.resolve()
         if report.exists():
             raise FileExistsError(f"Refusing to overwrite report: {report}")
         report.parent.mkdir(parents=True, exist_ok=True)
-        report.write_text(rendered + "\n", encoding="utf-8")
+        with report.open("x", encoding="utf-8") as handle:
+            handle.write(rendered + "\n")
     print(rendered)
-    return 0 if result["status"] == "PASS" else 1
+    return {"PASS": 0, "NO_CANDIDATES": 0, "REVIEW": 2}.get(result["status"], 1)
 
 
 if __name__ == "__main__":
