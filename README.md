@@ -8,6 +8,24 @@
 
 同一项目可以长期使用同一个库和索引。以后回来找文献，先搜索已有的全文、内容卡片和引用历史；维护时优先保留 Word 真正引用的记录，未引用的重复项保留最大 ID。经过核验的去重对应关系会留存，旧稿缺少记录时可追查并在副本上修复。
 
+## 0.11.0 改稿后，哪些引文还会跟着 EndNote 更新？
+
+合作者在两处活引文旁加了一句“另见文献 [99]”。原来的论文依然能和文献库对上。现在交接时会单列疑似手打的 `[99]`，给出段落、附近文字和下一步。请先确认引用哪篇论文，或确认它只是普通数字。插件不会据此绑定库内第 99 条记录。
+
+| 手头有 | 可以直接说 | 能查到什么 |
+| --- | --- | --- |
+| 只有 Word | “先别改稿，帮我找不会跟着刷新的编号。” | 分列活引文、临时标记和疑似手打号，表格标到行和单元格 |
+| 改前、改后两稿 | “换样式后，帮我看看原来那两篇现在怎么显示。” | 对照能唯一匹配的引文，重复引用逐处保留，不确定的单列 |
+| Word 和文献库 | “交接前帮我核对这篇稿子和这个库。” | 继续核对库身份、记录、附件。疑似手打号进入待确认清单 |
+
+在插件根目录运行只读检查。第二份稿件可通过 `--base earlier.docx` 指定。报告可能含原文片段和库标识，请留在本机。
+
+```powershell
+conda run -n base python -B -X utf8 skills/endnote-cwyw/scripts/audit_cwyw_docx.py --docx draft.docx --review-only --report review.json
+```
+
+检查覆盖正文和普通表格中的常见方括号及数字上标。公式、脚注编号、文本框和作者年份制纯文本需要另查。识别可能漏掉或误报数字。完整审计遇到待确认项显示 `REVIEW`，退出码为 2，必要检查失败仍为 `FAIL`。详见[结果说明和自动化兼容性](skills/endnote-cwyw/references/citation-review.md)。
+
 ## 0.10.0 支持 Mac 版 Word 与 EndNote
 
 两项技能现在可以调用 Mac 版 EndNote 和 Word。插件在库副本里添加缺少的期刊论文，随库保存 PDF，用官方 Cite While You Write 加载项生成引文，保存并重开 Word，再核对文献身份、编号和样式。也修复了 Annotated 样式将摘要段误计为另一篇文献的问题。
@@ -92,18 +110,18 @@
 
 ## 怎么用
 
-原生写库与格式化需要 macOS 或 Windows、Microsoft Word、EndNote Desktop、官方 CWYW 加载项和兼容的 Python 环境。当前源码版本为 0.10.0。在仓库根目录运行 `npm pack`，再用下面的命令安装生成的包。使用[发布页](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases)上的预构建包时，请按实际下载的版本调整文件名。
+原生写库与格式化需要 macOS 或 Windows、Microsoft Word、EndNote Desktop、官方 CWYW 加载项和兼容的 Python 环境。只读混排检查无需启动 Word 或 EndNote。下载 [0.11.0 安装包](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.11.0)，或在仓库根目录运行 `npm pack`，再用下面的命令安装。
 
 **macOS**
 
 ```zsh
-dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.10.0.tgz"
+dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.11.0.tgz"
 ```
 
 **Windows**
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.10.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.11.0.tgz').Path
 ```
 
 把稿件、PDF 文件夹和 `.enl` 路径发给 AI 即可。进行原生库操作前，先正常保存并关闭 EndNote；只读文件检查不要求启动 Office。

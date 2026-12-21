@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Editable EndNote Citations & Cross-Library Handoff",
-    "description": "On macOS or Windows, reconcile a collaborator's live-cited Word draft against mismatched EndNote record IDs with PDFs attached in the library copy, preview verbatim PDF page quotes first, and deliver live CWYW fields.",
+    "description": "Find possible typed numbers alongside editable Word citations, compare drafts and verify papers against an EndNote library. Add PDF-backed references on copies with the official add-in on macOS or Windows.",
     "detail": "README.en.md"
   }
 }

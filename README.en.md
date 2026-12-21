@@ -8,6 +8,20 @@ Handoff checks distinguish citation identity, available attachments, independent
 
 Keep one permanent project library and reusable local index. [Maintenance](skills/endnote-cwyw/references/persistent-library.md) protects actually cited IDs, otherwise selects the largest duplicate ID, retains verified replacement history and prepares missing-citation repairs. [Knowledge cards](skills/endnote-cwyw/references/knowledge-cards.md) use complete available full text; title/abstract cards are explicitly labelled fallbacks. Persistent local FTS5 search reuses unchanged rows. The optional [qualify profile](skills/endnote-cwyw/references/qualify-citations.md) asks once and defaults to postponing display-only polishing until the final version. The [interface map](skills/endnote-cwyw/references/interface-map.md) separates verified automation from UI fallback.
 
+## 0.11.0 reviews mixed citations before handoff
+
+Two editable citations can agree with the target library while another sentence contains a typed `[99]`. The review locates the marker and shows the surrounding words. Confirm the intended paper or classify it as ordinary text. The plugin never binds a display number to a library record.
+
+- **Word alone** — Ask for a read-only list of live fields, temporary markers and possible typed numbers. Ordinary table entries include physical cell locations.
+- **Two drafts** — Add `--base earlier.docx` to compare displays for uniquely matched embedded groups. Repeated occurrences stay separate.
+- **Word and a library** — Request the handoff audit. It checks the target identity and attachments and raises review warnings independently.
+
+```powershell
+conda run -n base python -B -X utf8 skills/endnote-cwyw/scripts/audit_cwyw_docx.py --docx draft.docx --review-only --report review.json
+```
+
+Keep reports local. They may contain excerpts and library identifiers. Brackets and superscripts in the body and ordinary tables are heuristic. Check notes, text boxes, equations and author-date text separately. The full audit CLI now returns `REVIEW` (exit 2) for unresolved markers when requested checks pass. See [scope and API compatibility](skills/endnote-cwyw/references/citation-review.md).
+
 ## 0.10.0 adds Word and EndNote on macOS
 
 Both skills can now import missing journal articles into a library copy, retain internal PDF attachments and format citations through the official Cite While You Write add-in on Mac. Word saves and reopens the document, then the plugin checks the library binding, record IDs and style. The Annotated audit now distinguishes abstracts from additional references.
@@ -75,18 +89,18 @@ Reports separate structure, identity, media preservation, native formatting, reo
 
 ## Use it
 
-Native import and formatting require macOS or Windows, Microsoft Word, EndNote Desktop, the official CWYW add-in and a compatible Python environment. The source version is 0.10.0. Run `npm pack` in the repository root, then install the resulting package with the command below. For a prebuilt package from the [release page](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases), use the filename you downloaded.
+Native import and formatting require macOS or Windows, Microsoft Word, EndNote Desktop, the official CWYW add-in and a compatible Python environment. A read-only review needs no desktop applications. Download the [0.11.0 release](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.11.0) or run `npm pack` in the repository root, then install the package below.
 
 **macOS**
 
 ```zsh
-dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.10.0.tgz"
+dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.11.0.tgz"
 ```
 
 **Windows**
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.10.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.11.0.tgz').Path
 ```
 
 Give your assistant the manuscript, PDF folder and `.enl` path. Save and close EndNote normally before native library operations. Read-only file checks do not launch Office.

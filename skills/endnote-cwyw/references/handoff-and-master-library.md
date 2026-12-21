@@ -4,6 +4,8 @@ Use this route when someone is sending a manuscript with its EndNote library, or
 
 ## Handoff: what actually agrees
 
+Read [mixed citation review](citation-review.md) for Word-only input, two-draft comparison and examples. Even when all required checks pass, a possible handwritten citation in a delivery or protected document raises a review warning. Inspect the occurrence list and any protected document named in the warnings before clearing the handoff.
+
 Close the chosen library normally. Keep its `.enl` beside its matching `.Data` folder. Run against the intended closed delivery copy:
 
 ```powershell

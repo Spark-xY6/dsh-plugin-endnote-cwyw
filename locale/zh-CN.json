@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "EndNote 引文与跨库交接助手",
-    "description": "支持 macOS 和 Windows。核对跨库文献和 PDF 原页，在副本中添加附件，生成可在 Word 中继续编辑的 EndNote 引文。",
+    "description": "找出 Word 活引文旁疑似手打的编号，对照改稿前后显示，核对 EndNote 库和 PDF 原页。在 macOS 或 Windows 上用副本补引，保留可继续编辑的引文。",
     "detail": "README.md"
   }
 }

@@ -7,7 +7,7 @@ export const inject = ['skills'];
 // These are packaged instructions. Project files never supply a provider locator.
 const summaries = new Map([
   ['cite-from-pdfs', 'Use PDFs to support missing citations in a Word manuscript. Match papers to a copy of an EndNote library and deliver both the updated library and editable manuscript.'],
-  ['endnote-cwyw', 'Maintain a permanent EndNote library, import title/DOI/PMID lists without needing PDFs, reuse full-text knowledge cards, preserve cited record IDs during deduplication and refresh genuine Word CWYW fields.'],
+  ['endnote-cwyw', 'Review mixed Word citations, flag possible typed numbers, compare drafts and verify library identity. Maintain a permanent EndNote library, import title/DOI/PMID lists, reuse full-text cards, protect cited IDs and refresh genuine CWYW fields.'],
 ]);
 
 function describe(skill, description) {

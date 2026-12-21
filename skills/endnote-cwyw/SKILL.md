@@ -1,6 +1,6 @@
 ---
 name: endnote-cwyw
-description: Maintain a permanent EndNote library, import title/DOI/PMID lists without needing full-text downloads, build reusable full-text literature cards, deduplicate without breaking cited IDs, diagnose missing Word references, and insert or refresh genuine CWYW fields on macOS and Windows. Includes optional qualify citation-format checks and persistent local search.
+description: Review mixed Word citations and compare drafts, check EndNote library identity, maintain a permanent library, import title/DOI/PMID lists without PDFs, build reusable full-text cards, protect cited IDs during deduplication, and insert or refresh genuine CWYW fields on macOS and Windows. Includes optional qualify checks and persistent local search.
 ---
 
 # EndNote CWYW
@@ -8,6 +8,14 @@ description: Maintain a permanent EndNote library, import title/DOI/PMID lists w
 **macOS · 0.10.0** — Read the [Mac workflow](references/macos-cwyw-workflow.md) before desktop work. Use the verified project Python, POSIX paths, the signed official Word add-in and Apple events. Leave PowerShell, COM, registry, process-exit and Windows dialog instructions to Windows. Save and close other documents and libraries normally. Use a new candidate and verify any citation match dialog before confirming.
 
 Create real, refreshable EndNote fields through the official Word add-in. Treat visible citation text as insufficient evidence: a genuine result must contain EndNote field codes and embedded record metadata.
+
+## Start with the files the author has
+
+- **Word only, or two drafts** — Run `scripts/audit_cwyw_docx.py --docx draft.docx --review-only` before any edits. Add `--base earlier.docx` to compare embedded groups and displays. No library or desktop session is needed. Report each occurrence separately, including repeated citations and unpaired groups. Explain why an entry could not be paired. Never infer a paper or a library ID from a visible number.
+- **Word and a library** — Use `scripts/audit_handoff.py` on the closed pair. Read `document_audit.verification.citation_review` together with the identity checks. A matching paper may still need evidence for the sentence. A wrong binding is a failure even if the displayed numbers look right.
+- **A missing paper** — Confirm the source, statement and insertion point. Use the adjacent cite-from-pdfs skill for PDF evidence or verified library metadata for a known paper. Format a new candidate with the official add-in and check it again against the source.
+
+Lead with counts of live fields, temporary markers and suspected plain numbers. Quote only the minimum local context needed to find each issue. Ask which paper a marker means or whether it is ordinary text. Keep the source untouched and do not silently convert, renumber or suppress ambiguous markers. See [review interpretation](references/citation-review.md) for scope, exits and examples. Never describe a static pass as a verified whole manuscript.
 
 ## Start here on every return to a library
 
