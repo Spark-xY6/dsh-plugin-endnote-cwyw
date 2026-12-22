@@ -5,9 +5,17 @@ description: Review mixed Word citations and compare drafts, check EndNote libra
 
 # EndNote CWYW
 
-**macOS · 0.10.0** — Read the [Mac workflow](references/macos-cwyw-workflow.md) before desktop work. Use the verified project Python, POSIX paths, the signed official Word add-in and Apple events. Leave PowerShell, COM, registry, process-exit and Windows dialog instructions to Windows. Save and close other documents and libraries normally. Use a new candidate and verify any citation match dialog before confirming.
+**v0.12.0 · Zero-setup Quickstart (macOS & Windows)** — Read the [Mac workflow](references/macos-cwyw-workflow.md) before Mac desktop work, or [first-use guide](references/first-use.md) when onboarding a first-time user without asking them to hunt for `.enl` paths or install dependencies first.
 
 Create real, refreshable EndNote fields through the official Word add-in. Treat visible citation text as insufficient evidence: a genuine result must contain EndNote field codes and embedded record metadata.
+
+## Quickstart: 30-second demo & auto-routed triage (`scripts/quickstart.py`)
+
+When a user says **"给我演示 30 秒体检"** or wants a zero-dependency first check (pure Python stdlib, no `lxml`/`pymupdf`/Word/EndNote required), run `scripts/quickstart.py` to generate an offline `report.html` (+ `report.md` / `report.json`) confirmation card outside the repository and outside `.Data`:
+
+- **30-second synthetic trial (`--demo`)**: Run `python -B -X utf8 scripts/quickstart.py --demo --out-dir <new-out-dir>` to test collaborator draft triage (`[99]`, `{Pending, 2025 #2}`, `#60` missing PDF, APA → Nature comparison) on an isolated sandbox without touching user files.
+- **Auto-routed user triage (`--docx`)**: Run `python -B -X utf8 scripts/quickstart.py --docx draft.docx [--base earlier.docx] [--enl MyLib.enl] --out-dir <new-out-dir>`. One command inspects live/temporary/typed citations, compares drafts, discovers candidate `.enl` libraries in bounded folders, and checks closed library identity + internal PDFs when EndNote is not running.
+- **One-window rule**: Never leave the user juggling both Word and EndNote unnecessarily. Checking Word alone never requires closing EndNote; if `--enl` is supplied while EndNote is open, `quickstart.py` safely defers database reads (`DEFERRED_ENDNOTE_OPEN`) and asks the user to save and close EndNote before re-running.
 
 ## Start with the files the author has
 

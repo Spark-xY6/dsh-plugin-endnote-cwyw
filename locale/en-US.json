@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Editable EndNote Citations & Cross-Library Handoff",
-    "description": "Find possible typed numbers alongside editable Word citations, compare drafts and verify papers against an EndNote library. Add PDF-backed references on copies with the official add-in on macOS or Windows.",
+    "title": "EndNote Citation Triage & Cross-Library Handoff",
+    "description": "Start with a zero-setup 30s synthetic demo or whatever files you have on hand, and get a single offline HTML triage card: spot plain typed numbers alongside live EndNote fields, compare drafts, discover `.enl` libraries, verify identities/PDFs, and insert refreshable CWYW citations on copies.",
     "detail": "README.en.md"
   }
 }

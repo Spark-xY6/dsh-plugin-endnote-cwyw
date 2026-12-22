@@ -1,5 +1,7 @@
 # Reading a mixed Word draft
 
+> **Quickstart shortcut (v0.12.0):** If you only want an instant one-page Chinese HTML triage card (`.html` + `.md` + `.json`) with zero dependencies, library discovery, and copyable reply buttons, run `skills/endnote-cwyw/scripts/quickstart.py --demo --out-dir <new-dir>` or `--docx draft.docx --out-dir <new-dir>`.
+
 Use Python 3.10+ with both skill folders installed. From the plugin root, run the following with the verified project interpreter. A review reads DOCX packages locally and starts no desktop applications.
 
 ```powershell

@@ -8,6 +8,18 @@ Handoff checks distinguish citation identity, available attachments, independent
 
 Keep one permanent project library and reusable local index. [Maintenance](skills/endnote-cwyw/references/persistent-library.md) protects actually cited IDs, otherwise selects the largest duplicate ID, retains verified replacement history and prepares missing-citation repairs. [Knowledge cards](skills/endnote-cwyw/references/knowledge-cards.md) use complete available full text; title/abstract cards are explicitly labelled fallbacks. Persistent local FTS5 search reuses unchanged rows. The optional [qualify profile](skills/endnote-cwyw/references/qualify-citations.md) asks once and defaults to postponing display-only polishing until the final version. The [interface map](skills/endnote-cwyw/references/interface-map.md) separates verified automation from UI fallback.
 
+## 0.12.0 lowers first-time onboarding with a 30s stdlib demo and triage card
+
+First-time users do not need to hunt down `.enl` paths or install desktop dependencies (`lxml`/`pymupdf`/Office) before trying the plugin. Start from whatever is on hand with a single command (`skills/endnote-cwyw/scripts/quickstart.py`):
+
+- **30-second zero-setup trial (`--demo`)**: Creates an isolated synthetic collaborator draft + mini library outside the repository and generates an offline, single-page interactive HTML confirmation card (`report.html` + `report.md` + `report.json`) showing how `[99]` typed numbers, `{Pending, 2025 #2}` temporary tags, APA → Nature display updates, and `#60` missing internal PDFs are flagged while `95% CI [1, 2]` and `values[3]` remain protected.
+- **Auto-routed user triage (`--docx`)**: Pass one draft (`--docx`), two drafts (`--base earlier.docx`), or a Word + library pair (`--enl MyLib.enl`). Word-only scans automatically discover candidate `.enl` libraries within bounded folders without guessing a master; paired checks defer live database access (`DEFERRED_ENDNOTE_OPEN`) whenever EndNote Desktop is running so your session stays protected.
+- **Zero-byte input safety**: Verifies SHA-256 fingerprints before and after (`inputs_unchanged`) and includes one-click reply templates in `report.html` so users confirm edge cases in plain language instead of editing XML or long paths.
+
+```powershell
+conda run -n base python -B -X utf8 skills/endnote-cwyw/scripts/quickstart.py --demo --out-dir ../endnote-demo-out
+```
+
 ## 0.11.0 reviews mixed citations before handoff
 
 Two editable citations can agree with the target library while another sentence contains a typed `[99]`. The review locates the marker and shows the surrounding words. Confirm the intended paper or classify it as ordinary text. The plugin never binds a display number to a library record.
@@ -89,24 +101,28 @@ Reports separate structure, identity, media preservation, native formatting, reo
 
 ## Use it
 
-Native import and formatting require macOS or Windows, Microsoft Word, EndNote Desktop, the official CWYW add-in and a compatible Python environment. A read-only review needs no desktop applications. Download the [0.11.0 release](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.11.0) or run `npm pack` in the repository root, then install the package below.
+The 30-second trial, mixed-citation triage, draft comparison, and bounded library discovery run on **Python 3.10+ stdlib alone** with no Office or third-party package install required. Native library import and CWYW formatting require macOS or Windows, Microsoft Word, EndNote Desktop, the official CWYW add-in, and compatible Python dependencies. Download the [0.12.0 release](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.12.0) (both `.tgz` for DSH and `endnote-cwyw-skills-0.12.0.zip` for Codex/Claude Code skill folders) or run `npm pack` in the repository root:
 
-**macOS**
+**macOS (DSH bundle)**
 
 ```zsh
-dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.11.0.tgz"
+dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.12.0.tgz"
 ```
 
-**Windows**
+**Windows (DSH bundle)**
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.11.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.12.0.tgz').Path
 ```
 
-Give your assistant the manuscript, PDF folder and `.enl` path. Save and close EndNote normally before native library operations. Read-only file checks do not launch Office.
+**Standalone skills archive**: Unzip `endnote-cwyw-skills-0.12.0.zip` and copy `endnote-cwyw` and `cite-from-pdfs` into your agent skill root (such as `~/.agents/skills/`).
+
+Give your assistant a quickstart request (`--demo`) or your manuscript, PDF folder, and `.enl` path. Save and close EndNote normally before native library operations; read-only file checks do not launch Office.
 
 | Goal | Prompt |
 | --- | --- |
+| 30s zero-setup trial | “Use endnote-cwyw to run the built-in `--demo` triage sandbox and open the one-page confirmation card.” |
+| Read-only draft + find `.enl` | “Keep my source unchanged: use endnote-cwyw quickstart triage on `draft.docx` and list candidate `.enl` libraries nearby.” |
 | Continue a collaborator's manuscript | “Use endnote-cwyw and cite-from-pdfs to reconcile Handoff.docx with MyLib.enl, rebind on copies, and import the confirmed papers and PDFs from Papers.” |
 | Preview additions | “Show target sentences, source pages, excerpts and reuse/import decisions before completing the authorized update.” |
 | Check a handoff | “Check this Word/library pair, list missing attachments, and compare them with my independent source PDFs. Report static checks separately from actual Word tests.” |

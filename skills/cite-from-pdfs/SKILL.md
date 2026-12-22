@@ -5,7 +5,7 @@ description: "Use a PDF literature collection and a closed EndNote library to ad
 
 # Cite from PDFs
 
-**macOS · 0.10.0** — Use the [Mac workflow](../endnote-cwyw/references/macos-cwyw-workflow.md) for preflight, Apple events, PDF import, Word confirmation and recovery. Use adjacent skills, a verified project interpreter and local copies.
+**v0.12.0 (macOS & Windows)** — Use the [Mac workflow](../endnote-cwyw/references/macos-cwyw-workflow.md) for Mac preflight, Apple events, PDF import, Word confirmation and recovery, or run the sibling zero-setup triage (`../endnote-cwyw/scripts/quickstart.py --demo` / `--docx`) first if a new user only wants a 30-second check or needs help finding their library. Use adjacent skills, a verified project interpreter and local copies.
 
 If the user explicitly wants a list of titles, DOIs or PMIDs added to EndNote without supplying PDFs, use [batch bibliographic import](../endnote-cwyw/references/batch-bibliography.md). Metadata collection and deduplicated import do not require downloading full text. This does not waive the page-evidence requirements when placing a scientific citation in Word or authoring a full-text card.
 

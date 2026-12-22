@@ -1,0 +1,348 @@
+"""Stdlib-compatible tests for zero-setup quickstart trial and one-page triage."""
+
+from __future__ import annotations
+
+from contextlib import closing, redirect_stderr, redirect_stdout
+import io
+import json
+from pathlib import Path
+import re
+import sqlite3
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+from zipfile import BadZipFile, ZipFile
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "endnote-cwyw" / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+import audit_cwyw_docx
+import quickstart
+from test_handoff import create_docx, create_library
+
+
+def add_body_paragraph(docx_path: Path, inner_xml: str) -> None:
+    with ZipFile(docx_path, "r") as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    doc_xml = members["word/document.xml"].decode("utf-8")
+    members["word/document.xml"] = doc_xml.replace("<w:body>", f"<w:body>{inner_xml}", 1).encode("utf-8")
+    with ZipFile(docx_path, "w") as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+
+
+class QuickstartTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+
+    def _run_cli(self, *args: str) -> tuple[int, dict, str]:
+        out = io.StringIO()
+        err = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = quickstart.main(list(args))
+        payload = json.loads(out.getvalue()) if out.getvalue().strip() else {}
+        return code, payload, err.getvalue()
+
+    def test_demo_end_to_end_stdlib_and_offline_html(self):
+        out_dir = self.root / "demo-out"
+        with patch.object(quickstart, "is_endnote_running", return_value=True):
+            code, summary, stderr = self._run_cli("--demo", "--out-dir", str(out_dir))
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(summary["status"], "REVIEW")
+        self.assertEqual(summary["mode"], "demo")
+
+        demo_audit = audit_cwyw_docx.audit(out_dir / "demo-inputs" / "collaborator-draft.docx")
+        self.assertEqual(demo_audit["checks"]["relationships"], True)
+        self.assertEqual(demo_audit["checks"]["opc_structure"], True)
+        self.assertEqual(demo_audit["fields"]["bibliography_entry_count"], 2)
+
+        report = json.loads((out_dir / "report.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["schema"], "endnote-quickstart-triage/1")
+        self.assertTrue(report["inputs_unchanged"])
+        self.assertEqual(report["library_check"]["state"], "VERIFIED_CLOSED")
+        self.assertEqual(report["counts"]["missing_internal_pdfs"], 1)
+
+        rows = report["citation_rows"]
+        typed = [r for r in rows if r["kind"] == "typed_candidate"]
+        self.assertEqual([r["display"] for r in typed], ["[99]"])
+        self.assertEqual(typed[0]["record_ids"], [])
+        self.assertIn("不绑定", typed[0]["paper_summary"])
+
+        temp = [r for r in rows if r["kind"] == "temporary"]
+        self.assertEqual([r["display"] for r in temp], ["{Pending, 2025 #2}"])
+
+        live = [r for r in rows if r["kind"] == "live"]
+        self.assertEqual(len(live), 2)
+        self.assertTrue(all(r["display_changed"] for r in live))
+        self.assertEqual(live[0]["previous_display"], "(Wiegrebe, 2008)")
+        self.assertEqual(live[0]["display"], "1")
+        self.assertEqual(live[0]["status"], "REVIEW")
+        self.assertEqual(live[1]["previous_display"], "(Sandve et al., 2013)")
+        self.assertEqual(live[1]["display"], "2")
+        self.assertEqual(live[1]["status"], "PASS")
+
+        html_text = (out_dir / "report.html").read_text(encoding="utf-8")
+        md_text = (out_dir / "report.md").read_text(encoding="utf-8")
+        self.assertIn("内置 30 秒体验样例", html_text)
+        self.assertIn("内置 30 秒体验样例", md_text)
+        self.assertIn("## 二、文献库识别与核对状态", md_text)
+        self.assertIsNone(re.search(r"<(?:script|link|img|iframe)\b[^>]+(?:src|href)\s*=\s*['\"]https?://", html_text, re.I))
+        self.assertIsNone(re.search(r"url\(\s*['\"]?https?://", html_text, re.I))
+        self.assertNotIn("95% CI [1, 2]", [r["display"] for r in typed])
+        self.assertNotIn("values[3]", [r["display"] for r in typed])
+
+    def test_word_only_with_auto_and_explicit_library_discovery_and_enlx(self):
+        project = self.root / "paper-workspace"
+        libs = project / "libs"
+        libs.mkdir(parents=True)
+        docx = create_docx(project / "draft.docx")
+        create_library(libs, name="LabMain")
+        before_bytes = docx.read_bytes()
+
+        out_auto = self.root / "out-auto"
+        code, summary, stderr = self._run_cli("--docx", str(docx), "--out-dir", str(out_auto))
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(summary["mode"], "word_only")
+        self.assertEqual(summary["status"], "REVIEW")
+        report_auto = json.loads((out_auto / "report.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(report_auto["discovered_libraries"]["candidates"]), 1)
+        self.assertEqual(report_auto["discovered_libraries"]["candidates"][0]["name"], "LabMain")
+        self.assertTrue(report_auto["inputs_unchanged"])
+        self.assertEqual(before_bytes, docx.read_bytes())
+
+        extra_root = self.root / "shared-libs"
+        extra_root.mkdir()
+        (extra_root / "PackedArchive.enlx").write_bytes(b"zip")
+        out_explicit = self.root / "out-explicit"
+        code2, _, stderr2 = self._run_cli(
+            "--docx", str(docx),
+            "--search-root", str(extra_root),
+            "--out-dir", str(out_explicit),
+        )
+        self.assertEqual(code2, 0, stderr2)
+        report_explicit = json.loads((out_explicit / "report.json").read_text(encoding="utf-8"))
+        self.assertEqual(report_explicit["discovered_libraries"]["candidates"][0]["state"], "COMPRESSED_LIBRARY")
+        md_exp = (out_explicit / "report.md").read_text(encoding="utf-8")
+        self.assertIn("PackedArchive.enlx", md_exp)
+
+        drive_root = Path(self.root.anchor)
+        code_root, _, err_root = self._run_cli(
+            "--docx", str(docx), "--search-root", str(drive_root), "--out-dir", str(self.root / "out-root"),
+        )
+        self.assertEqual(code_root, 2)
+        self.assertIn("roots are not allowed", err_root)
+
+    def test_mixed_draft_with_closed_enl_and_order_independent_pdf_precedence(self):
+        enl = create_library(self.root, name="TargetLib", links=((1, "folder/paper.pdf"), (1, r"C:\external\secret.pdf")))
+        docx = create_docx(self.root / "mixed.docx")
+        add_body_paragraph(
+            docx,
+            '<w:p><w:r><w:t>Drafting note {Temp, 2025 #2} and typed [99].</w:t></w:r></w:p>',
+        )
+        out_dir = self.root / "out-mixed-ok"
+        report = quickstart.run_quickstart(docx=docx, enl=enl, out_dir=out_dir, _endnote_running=False)
+        self.assertEqual(report["status"], "REVIEW")
+        self.assertEqual(report["library_check"]["state"], "VERIFIED_CLOSED")
+        self.assertEqual(report["library_check"]["attachments_by_record"]["1"]["status"], "EXTERNAL_PATH")
+        self.assertEqual(report["counts"]["temporary_markers"], 1)
+        self.assertEqual(report["counts"]["typed_candidates"], 1)
+
+        # Wrong-paper collision at the same record ID must still FAIL (exit 1).
+        wrong_docx = create_docx(
+            self.root / "collision.docx",
+            title="Wrong paper at #1",
+            doi="10.5555/wrong-paper",
+        )
+        add_body_paragraph(wrong_docx, '<w:p><w:r><w:t>{Temp, 2025 #2}</w:t></w:r></w:p>')
+        out_fail = self.root / "out-mixed-fail"
+        with patch.object(quickstart, "is_endnote_running", return_value=False):
+            code, summary, _ = self._run_cli("--docx", str(wrong_docx), "--enl", str(enl), "--out-dir", str(out_fail))
+        self.assertEqual(code, 1)
+        self.assertEqual(summary["status"], "FAIL")
+
+    def test_open_endnote_never_hashes_or_reads_live_sdb(self):
+        enl = create_library(self.root, name="OpenLib")
+        docx = create_docx(self.root / "open.docx")
+        sdb = enl.with_suffix(".Data") / "sdb" / "sdb.eni"
+
+        orig_sha = quickstart.sha256_file
+
+        def tracked_sha(path: Path) -> str:
+            if path.resolve() == sdb.resolve():
+                raise AssertionError("Live sdb.eni must not be hashed while EndNote is running")
+            return orig_sha(path)
+
+        out_dir = self.root / "out-deferred"
+        with patch.object(quickstart, "sha256_file", side_effect=tracked_sha):
+            report = quickstart.run_quickstart(docx=docx, enl=enl, out_dir=out_dir, _endnote_running=True)
+        self.assertEqual(report["status"], "REVIEW")
+        self.assertEqual(report["library_check"]["state"], "DEFERRED_ENDNOTE_OPEN")
+        self.assertTrue(report["inputs_unchanged"])
+        self.assertEqual(report["action_items"][0]["category"], "endnote_open")
+        self.assertIn("保存并关闭 EndNote", report["window_rule_zh"])
+
+    def test_plain_zero_citation_draft_returns_review_not_pass(self):
+        plain = self.root / "author_year_plain.docx"
+        with ZipFile(plain, "w") as archive:
+            archive.writestr(
+                "[Content_Types].xml",
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>'
+                "</Types>",
+            )
+            archive.writestr(
+                "_rels/.rels",
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                "</Relationships>",
+            )
+            archive.writestr(
+                "word/_rels/document.xml.rels",
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="r2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>'
+                "</Relationships>",
+            )
+            archive.writestr(
+                "word/document.xml",
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                "<w:body><w:p><w:r><w:t>Plain text claim (Smith, 2020).</w:t></w:r></w:p></w:body></w:document>",
+            )
+            archive.writestr(
+                "word/settings.xml",
+                '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>',
+            )
+        report = quickstart.run_quickstart(docx=plain, auto_discover=False, out_dir=self.root / "out-plain", _endnote_running=False)
+        self.assertEqual(report["status"], "REVIEW")
+        self.assertEqual([a["id"] for a in report["action_items"]], ["ACT-NO-CWYW-FIELDS"])
+
+        enl = create_library(self.root, name="PlainPairedLib")
+        report_paired = quickstart.run_quickstart(
+            docx=plain, enl=enl, auto_discover=False, out_dir=self.root / "out-plain-enl", _endnote_running=False,
+        )
+        self.assertEqual(report_paired["status"], "REVIEW")
+        self.assertEqual([a["id"] for a in report_paired["action_items"]], ["ACT-NO-CWYW-FIELDS"])
+        self.assertEqual(report_paired["library_check"]["state"], "VERIFIED_CLOSED")
+
+    def test_structure_media_db_errors_and_xss_md_escaping(self):
+        not_zip = self.root / "not_zip.docx"
+        not_zip.write_bytes(b"not a zip archive")
+        with self.assertRaises(BadZipFile):
+            quickstart.run_quickstart(docx=not_zip, auto_discover=False, out_dir=self.root / "out-notzip", _endnote_running=False)
+
+        # Malformed word/document.xml returns structured FAIL action card (not empty action list).
+        bad_xml = create_docx(self.root / "bad_xml.docx")
+        with ZipFile(bad_xml, "r") as src:
+            members = {n: src.read(n) for n in src.namelist()}
+        members["word/document.xml"] = b"<w:document><broken"
+        with ZipFile(bad_xml, "w") as dst:
+            for n, d in members.items():
+                dst.writestr(n, d)
+        rep_xml = quickstart.run_quickstart(docx=bad_xml, auto_discover=False, out_dir=self.root / "out-badxml", _endnote_running=False)
+        self.assertEqual(rep_xml["status"], "FAIL")
+        self.assertTrue(any(a["id"] == "ACT-PKG-STRUCTURE" for a in rep_xml["action_items"]))
+
+        # Broken relationship target (dict items in missing_relationship_targets) must emit FAIL without TypeError.
+        bad_rels = create_docx(self.root / "bad_rels.docx")
+        with ZipFile(bad_rels, "r") as src:
+            members = {n: src.read(n) for n in src.namelist()}
+        members["word/_rels/document.xml.rels"] = (
+            members["word/_rels/document.xml.rels"].decode("utf-8").replace(
+                "</Relationships>",
+                '<Relationship Id="rMissing" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="missing-styles.xml"/></Relationships>',
+            ).encode("utf-8")
+        )
+        with ZipFile(bad_rels, "w") as dst:
+            for n, d in members.items():
+                dst.writestr(n, d)
+        rep_rels = quickstart.run_quickstart(docx=bad_rels, auto_discover=False, out_dir=self.root / "out-badrels", _endnote_running=False)
+        self.assertEqual(rep_rels["status"], "FAIL")
+        self.assertTrue(any(a["id"] == "ACT-PKG-STRUCTURE" and "missing-styles.xml" in a["context"] for a in rep_rels["action_items"]))
+
+        # Media loss between base and current returns ACT-BASE-MEDIA FAIL.
+        base_media = create_docx(self.root / "base_media.docx")
+        cur_no_media = create_docx(self.root / "cur_no_media.docx")
+        with ZipFile(base_media, "a") as zf:
+            zf.writestr("word/media/image1.png", b"PNG")
+        rep_media = quickstart.run_quickstart(
+            docx=cur_no_media, base=base_media, auto_discover=False, out_dir=self.root / "out-media", _endnote_running=False,
+        )
+        self.assertEqual(rep_media["status"], "FAIL")
+        self.assertTrue(any(a["id"] == "ACT-BASE-MEDIA" for a in rep_media["action_items"]))
+
+        # Corrupt SQLite schema missing misc table triggers BLOCKED structured FAIL while keeping XSS/MD sanitization intact.
+        enl = create_library(self.root, name="SchemaBadLib")
+        sdb = enl.with_suffix(".Data") / "sdb" / "sdb.eni"
+        with closing(sqlite3.connect(sdb)) as conn, conn:
+            conn.execute("DROP TABLE misc")
+        docx = create_docx(self.root / "good_word.docx", title='Pipe | Title <script>alert(1)</script>\nLine2')
+        out_db = self.root / "out-dbbad"
+        rep_db = quickstart.run_quickstart(docx=docx, enl=enl, out_dir=out_db, _endnote_running=False)
+        self.assertEqual(rep_db["status"], "FAIL")
+        self.assertEqual(rep_db["library_check"]["state"], "BLOCKED")
+        self.assertTrue(any(a["id"] == "ACT-LIB-BLOCKED" for a in rep_db["action_items"]))
+        self.assertEqual(rep_db["citation_rows"][0]["status"], "REVIEW")
+
+        html_text = (out_db / "report.html").read_text(encoding="utf-8")
+        md_text = (out_db / "report.md").read_text(encoding="utf-8")
+        self.assertNotIn("<script>alert(1)</script>", html_text)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html_text)
+        self.assertIn("Pipe \\| Title", md_text)
+
+    def test_missing_pdf_not_pdf_and_unsafe_paths(self):
+        enl = create_library(
+            self.root,
+            name="NoPdfDirLib",
+            links=((1, "missing_folder/ghost.pdf"), (1, "../escape.pdf")),
+            write_pdf=False,
+        )
+        docx = create_docx(self.root / "pdf_check.docx")
+        report = quickstart.run_quickstart(docx=docx, enl=enl, out_dir=self.root / "out-nopdf", _endnote_running=False)
+        self.assertEqual(report["status"], "REVIEW")
+        self.assertEqual(report["library_check"]["attachments_by_record"]["1"]["status"], "UNSAFE_PATH")
+
+        enl2 = create_library(self.root, name="NotPdfLib", links=((1, "notes/readme.txt"),), write_pdf=False)
+        note = enl2.with_suffix(".Data") / "PDF" / "notes" / "readme.txt"
+        note.parent.mkdir(parents=True)
+        note.write_text("not a pdf", encoding="utf-8")
+        report2 = quickstart.run_quickstart(docx=docx, enl=enl2, out_dir=self.root / "out-notpdf", _endnote_running=False)
+        self.assertEqual(report2["library_check"]["attachments_by_record"]["1"]["status"], "NOT_PDF")
+
+    def test_refuses_overwrite_unsafe_output_dirs_and_strict_review_and_cli_flags(self):
+        enl = create_library(self.root, name="SafeLib")
+        docx = create_docx(self.root / "sample.docx")
+        add_body_paragraph(docx, '<w:p><w:r><w:t>Needs review [12].</w:t></w:r></w:p>')
+
+        unsafe_data = enl.with_suffix(".Data") / "triage-out"
+        code_bad, _, err_bad = self._run_cli("--docx", str(docx), "--out-dir", str(unsafe_data))
+        self.assertEqual(code_bad, 2)
+        self.assertIn(".Data", err_bad)
+
+        unsafe_skills = Path(__file__).resolve().parents[1] / "skills" / "tmp-out"
+        code_repo, _, _ = self._run_cli("--docx", str(docx), "--out-dir", str(unsafe_skills))
+        self.assertEqual(code_repo, 2)
+
+        code_mix, _, _ = self._run_cli("--demo", "--docx", str(docx), "--out-dir", str(self.root / "mix-out"))
+        self.assertEqual(code_mix, 2)
+
+        strict_out = self.root / "strict-out"
+        code_strict, summary_strict, _ = self._run_cli(
+            "--docx", str(docx), "--out-dir", str(strict_out), "--strict-review", "--no-auto-discover",
+        )
+        self.assertEqual(code_strict, 2)
+        self.assertEqual(summary_strict["status"], "REVIEW")
+
+        code_dup, _, err_dup = self._run_cli("--docx", str(docx), "--out-dir", str(strict_out))
+        self.assertEqual(code_dup, 2)
+        self.assertIn("overwrite", err_dup.lower())
+
+        if sys.platform == "win32":
+            self.assertIsInstance(quickstart.is_endnote_running(), bool)
+
+
+if __name__ == "__main__":
+    unittest.main()

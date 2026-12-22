@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "EndNote 引文与跨库交接助手",
-    "description": "找出 Word 活引文旁疑似手打的编号，对照改稿前后显示，核对 EndNote 库和 PDF 原页。在 macOS 或 Windows 上用副本补引，保留可继续编辑的引文。",
+    "title": "EndNote 引文体检与跨库交接助手",
+    "description": "30 秒合成样例零依赖体验，自动按手头材料分流，一键输出可点选复制回复的一页式 HTML 体检单：揪出不随 EndNote 更新的手打编号，对照改稿前后显示，查找 `.enl` 库并核对文献身份与 PDF，在副本上生成可编辑活引文。",
     "detail": "README.md"
   }
 }

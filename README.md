@@ -8,6 +8,27 @@
 
 同一项目可以长期使用同一个库和索引。以后回来找文献，先搜索已有的全文、内容卡片和引用历史；维护时优先保留 Word 真正引用的记录，未引用的重复项保留最大 ID。经过核验的去重对应关系会留存，旧稿缺少记录时可追查并在副本上修复。
 
+## 0.12.0 30 秒零门槛上手：合成样例体验、按材料分流体检与一页式确认单
+
+第一次试用不需要准备全套 `.enl`、PDF 或配置，也不必先装齐桌面扩展依赖（纯 Python 标准库就能启动）。按你手头现在有的东西直接开口：
+
+| 手头有 | 直接复制这一句发给助手 | 自动做完什么（只读不改原件） |
+| --- | --- | --- |
+| 还没准备文件，想先试 30 秒 | “用 endnote-cwyw 跑一下 30 秒内置体验样例，生成确认单给我看” | 零外部依赖合成“合作者改乱的 Word + 示例库”，展示 `[99]` 误打号、临时标记、样式变化与缺 PDF 效果 |
+| 只有一篇 Word | “用 endnote-cwyw 先别改原稿，只读体检这篇 Word 并顺便找附近可能对应的 EndNote 库” | 分列真活引文、临时标记、疑似手打号（保护 `95% CI [1, 2]` 与 `values[3]`），并在附近有限范围找出 `.enl` 供你点选认领 |
+| 改前、改后两稿 | “用 endnote-cwyw 对照旧稿和新稿，看看每条引文现在怎么显示，有没有脱节或丢图” | 按内嵌论文一一配对改前/改后显示，保留重复出现位置，并核对图片媒体无丢失 |
+| Word 和 `.enl` 文献库 | “用 endnote-cwyw 只读核对这篇 Word 和这个库，生成一页式确认单” | 校验活引文是否绑定库内同篇论文（防止同号异文）及内部 PDF 完整度；若 EndNote 正开着，先出 Word 清单并提示保存退出后再读库 |
+
+体验完成后工具会输出独立离线的一页式 **`report.html` 交互确认单**（含搜索/筛选与“点一下复制回复给 AI”按钮）以及 **`report.md`** 和 **`report.json`**，原稿与原库全程零字节改动（可通过 `inputs_unchanged` 核验）。
+
+在插件根目录一键运行 30 秒体验（Windows / macOS 通用）：
+
+```powershell
+conda run -n base python -B -X utf8 skills/endnote-cwyw/scripts/quickstart.py --demo --out-dir ../endnote-demo-out
+```
+
+只记一条窗口原则：**纯查 Word 不用关软件；需要读闭库快照或脚本自动写库时，才需要先把 EndNote 正常保存并关闭（只保留一个窗口操作）。** 详细边界见[混合引文排查说明](skills/endnote-cwyw/references/citation-review.md)和[新手首次找库说明](skills/endnote-cwyw/references/first-use.md)。
+
 ## 0.11.0 改稿后，哪些引文还会跟着 EndNote 更新？
 
 合作者在两处活引文旁加了一句“另见文献 [99]”。原来的论文依然能和文献库对上。现在交接时会单列疑似手打的 `[99]`，给出段落、附近文字和下一步。请先确认引用哪篇论文，或确认它只是普通数字。插件不会据此绑定库内第 99 条记录。
@@ -110,24 +131,28 @@ conda run -n base python -B -X utf8 skills/endnote-cwyw/scripts/audit_cwyw_docx.
 
 ## 怎么用
 
-原生写库与格式化需要 macOS 或 Windows、Microsoft Word、EndNote Desktop、官方 CWYW 加载项和兼容的 Python 环境。只读混排检查无需启动 Word 或 EndNote。下载 [0.11.0 安装包](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.11.0)，或在仓库根目录运行 `npm pack`，再用下面的命令安装。
+只读 30 秒体验、混排筛查、两稿对照与有限找库**只需 Python 3.10+ 标准库**，无需先安装 Word、EndNote 或第三方 Python 包。仅在做原生写库与官方格式化时，才需要 macOS 或 Windows、Microsoft Word、EndNote Desktop、官方 CWYW 加载项及 `lxml` / `python-docx` 等环境。下载 [0.12.0 安装包](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.12.0)（含深势插件包 `.tgz` 与 Codex/Claude Code 技能压缩包 `endnote-cwyw-skills-0.12.0.zip`），或在仓库根目录运行 `npm pack`，再用下面的命令安装：
 
-**macOS**
+**macOS（深势插件包）**
 
 ```zsh
-dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.11.0.tgz"
+dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.12.0.tgz"
 ```
 
-**Windows**
+**Windows（深势插件包）**
 
 ```powershell
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.11.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.12.0.tgz').Path
 ```
 
-把稿件、PDF 文件夹和 `.enl` 路径发给 AI 即可。进行原生库操作前，先正常保存并关闭 EndNote；只读文件检查不要求启动 Office。
+**通用智能体技能包（Codex / Claude Code / 其他 Agent CLI）**：下载同页提供的 `endnote-cwyw-skills-0.12.0.zip`，解压后将里面的 `endnote-cwyw` 与 `cite-from-pdfs` 两个文件夹放入你的本地技能目录（例如 `~/.agents/skills/`），即可直接触发。
+
+安装后第一句就可以发：“**用 endnote-cwyw 跑 30 秒体验样例，或者只读体检我手头这份 `.docx`**”。真实项目维护时，把稿件、PDF 文件夹或 `.enl` 路径发给 AI 即可；进行原生库操作前，先正常保存并关闭 EndNote。
 
 | 你要做的事 | 可以这样说 |
 | --- | --- |
+| 30 秒零门槛首试 | “用 endnote-cwyw 跑一下内置 `--demo` 体验样例，生成确认单给我看它能查出什么问题。” |
+| 只读筛查与找库 | “用 endnote-cwyw 先别改原稿，只读体检这篇 `draft.docx`，顺便帮我找附近的 `.enl` 文献库。” |
 | 合作者跨库续写 | “用 endnote-cwyw 和 cite-from-pdfs 核对《交接稿.docx》与 MyLib.enl 的文献身份，在副本上重绑，补入 Papers 中确认过的文献与 PDF。” |
 | 先看补引方案 | “先列出目标句、PDF 页码摘录、复用和新增记录，再按已授权范围完成。” |
 | 寄出前检查 | “检查这份 Word 与配套库是否对应，列出缺失附件，并与我提供的源 PDF 比较。把静态检查和实际 Word 测试分开报告。” |
