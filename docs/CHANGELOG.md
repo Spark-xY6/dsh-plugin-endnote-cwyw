@@ -1,0 +1,32 @@
+# 版本迭代记录（Changelog）
+
+> 各版本技术实测数据均仅适用于对应版本及指定隔离样例；完整证据与限制边界见[验收记录](evaluation.md)。
+
+## v0.12.0（2026-12-22）
+- 新增零第三方依赖 `skills/endnote-cwyw/scripts/quickstart.py`（纯 Python 3.10+ 标准库）：支持 `--demo`（30 秒合成合作者改乱稿 + 独立示例库沙箱）及 `--docx` / `--base` / `--enl` 按手头材料自动分流体检。
+- 自动在有限目录检索候选 `.enl` 库，检测到 EndNote Desktop 运行时安全延后数据库读取（`DEFERRED_ENDNOTE_OPEN`），输出单文件离线交互确认单 `report.html`（筛选、搜索、一键复制回复模板）与配套 `report.md` / `report.json`（含 `inputs_unchanged` SHA-256 防改校验）。
+- 同步提供 Codex / Claude Code / 通用工作空间解压即用压缩包 `endnote-cwyw-skills-0.12.0.zip` 与 DSH 插件包 `dsh-plugin-endnote-cwyw-0.12.0.tgz`。
+
+## v0.11.0（2026-12-21）
+- 新增混合引文静态排查与改稿对照（`skills/endnote-cwyw/scripts/audit_cwyw_docx.py --review-only` 及 `--base`），在同一份 Word 中分别定位真活引文（`ADDIN EN.CITE`）、未格式化花括号临时标记及疑似手打编号（含表格精确行/列与上标），同时过滤 `95% CI [1, 2]`、`values[3]` 等常见误报；不将纯数字猜测绑定为库内记录 ID。详见[混排排查说明](../skills/endnote-cwyw/references/citation-review.md)。
+- 在 Windows（Word 16 / EndNote 21）隔离副本上完成原生删引、重插、重开与换样式实测。
+
+## v0.10.0
+- 新增 macOS 原生工作流支持（`Word` + `EndNote Desktop` + 官方 CWYW 加载项），包含预检、Apple 事件调用、`Annotated` 样式按题名/年份计数、PDF 补引与重开校验。在 Mac 版 Word 16.110.2 / EndNote 2025.4.1 示例副本上验证 APA 7th、Annotated 与 Nature 样式；详见[Mac 版使用说明](../skills/endnote-cwyw/references/macos-cwyw-workflow.md)。
+
+## v0.9.0
+- 持久全文索引升级：新增作者检索、`any/all/phrase` 匹配、作者/年份预过滤及带物理页码与 PDF 哈希的原文摘录；原生格式化失败不再自动重试恢复，须原 Word 进程正常退出并通过保存后审计方可发布。
+- [实测详情与适用范围](native-v090-validation.md) · 通过 217 项 Python 与 2 项 DSH 测试。
+
+## v0.8.0
+- 书目导入接入统一持久 MCP 队列（`endnote_submit_import`），与 Word 格式化共享排队任务状态、OS 字节写锁、冻结输入防篡改与中断恢复。
+- [完整 v0.8.0 实测与边界](native-v080-validation.md) · [机器总回执](native-v080-evidence.json) · [排队与人工恢复](../skills/endnote-cwyw/references/native-jobs.md)。
+
+## v0.7.0 · v0.6.0 · v0.5.0
+- **v0.7.0**：任务队列序列化、样式前置应用与三条社区采纳路线人改核定（[真实接口验证](native-interface-validation.md) · [人改记录](community-human-review.md)）。
+- **v0.6.0**：不知道 `.enl` 库藏在哪时从项目目录有界查找与三步认领（[首次找库实测](onboarding-validation.md) · [机器回执](onboarding-evidence.json)）。
+- **v0.5.0**：长期固定主库维护、1,020 条活跃题录增量复用、全文知识卡片、DOI/PMID/题名批量书目准备与无桌面自动化时人工接续（[长期维护实测](maintenance-validation.md) · [人工接续实测](manual-handoff-validation.md) · [同类方案对比](comparison.md)）。
+
+## v0.4.0 · v0.1.1 · v0.1.0
+- **v0.4.0**：独立只读交接审计 `audit_handoff.py`、媒体与固定主库配置核对、源 PDF 逐字节校验（详见[验收记录](evaluation.md)）。
+- **v0.1.1 / v0.1.0**：初版 PDF 原页证据补引、官方 CWYW 真活引文生成、目标库窗口绑定及基础回滚回归。
