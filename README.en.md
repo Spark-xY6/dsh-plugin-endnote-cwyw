@@ -4,8 +4,6 @@
 
 A cross-platform **Windows & macOS** assistant covering the full academic citation lifecycle: **long-term EndNote library maintenance, PDF page-verified CWYW insertion, collaborator cross-library rebinding, and mixed-citation screening**. Every change happens on isolated copies using the official EndNote Cite While You Write (CWYW) add-in so collaborators keep truly editable citations while source documents, libraries, and PDFs stay untouched.
 
-![EndNote Library & Editable Word CWYW Assistant Overview](docs/images/hero-showcase-en.png)
-
 ## What It Covers
 
 - **Long-term library maintenance & exact lookup**: Finds forgotten `.enl` libraries in bounded folders, deduplicates and imports PDFs or DOI / PMID / title lists on copies, protects cited record IDs, and links full-text cards back to exact physical PDF pages.
