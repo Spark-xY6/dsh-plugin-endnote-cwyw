@@ -50,6 +50,128 @@ class CitationTests(unittest.TestCase):
         self.assertEqual(normalize_doi("https://doi.org/10.5555%2FDemo-A?view=1"), "10.5555/demo-a")
         self.assertNotEqual(normalize_doi("10.5555/demo.pdf"), normalize_doi("10.5555/demo"))
 
+    def test_byline_keeps_first_author_and_wrapped_order(self):
+        title = "An Illustrative Study of\nArchive Storage"
+        for marker in ("1*¤", "¹,²†", " 1, 2, *¤a", "2☯*", "§¶", "³‡✉"):
+            with self.subTest(marker=marker):
+                page = (f"{title}\nÁlice Q. O’Neil{marker}, Ben van der Berg2,\n"
+                        "and Léa Du-Pré3\n1 Example University\nAbstract")
+                authors = index_pdf_folder._extract_offline_authors({}, "", page, title)
+                self.assertEqual([a["family"] for a in authors], ["O’Neil", "van der Berg", "Du-Pré"])
+                self.assertEqual(authors[0]["given"], "Álice Q.")
+
+    def test_pdf_info_and_xmp_markers_do_not_change_name_order(self):
+        xmp = ("<dc:creator><rdf:Seq><rdf:li>Alice Example1*¤</rdf:li>"
+               "<rdf:li>Bob Smith2</rdf:li></rdf:Seq></dc:creator>")
+        for meta, xml in (({"author": "Alice Example1*¤, Bob Smith2"}, ""), ({}, xmp)):
+            result = index_pdf_folder._extract_offline_authors(meta, xml, "", TITLE)
+            self.assertEqual([a["family"] for a in result], ["Example", "Smith"])
+
+    def test_unreadable_first_author_cannot_promote_a_coauthor(self):
+        for byline in ("Alice Example?, Bob Smith2", "Alice Example?,\nBob Smith2",
+                       "Alice Example1, Bob Smith?, Carol Stone3"):
+            with self.subTest(byline=byline), self.assertRaisesRegex(IdentityReview, "byline"):
+                index_pdf_folder._extract_offline_authors({}, "", TITLE + "\n" + byline, TITLE)
+
+    def test_pdf_author_key_must_agree_with_exported_authors(self):
+        stale = article("P1", pdf_path="example.pdf", first_author_family="Other")
+        for library in ({}, {7: article("old", first_author_family="Other")}):
+            with self.assertRaisesRegex(IdentityReview, "ordered PDF author list"):
+                plan_import([stale], library)
+
+    def test_unanchored_or_wrapped_first_author(self):
+        with self.assertRaisesRegex(IdentityReview, "byline"):
+            index_pdf_folder._extract_offline_authors({}, "", "Alice Example?\nBob Smith2, Carol Stone3", TITLE)
+        for continuation in ("and Bob Smith2", "Bob Smith2"):
+            authors = index_pdf_folder._extract_offline_authors(
+                {}, "", TITLE + "\nAlice Example1\n" + continuation + "\nOpen Access", TITLE)
+            self.assertEqual([a["family"] for a in authors], ["Example", "Smith"])
+
+    def test_conflicting_or_malformed_embedded_authors_require_review(self):
+        page = TITLE + "\nAlice Example1, Bob Smith2"
+        for bad in ("Bob Smith", "Alice Example?, Bob Smith2", "Ben Example, Bob Smith"):
+            for info, xml in (({"author": bad}, ""), ({}, f"<dc:creator>{bad}</dc:creator>")):
+                with self.subTest(bad=bad, info=info), self.assertRaises(IdentityReview):
+                    index_pdf_folder._extract_offline_authors(info, xml, page, TITLE)
+        agreed = index_pdf_folder._extract_offline_authors({"author": "Alice Example"}, "", page, TITLE)
+        self.assertEqual([a["family"] for a in agreed], ["Example", "Smith"])
+        old = article("P1", pdf_path="sample.pdf", authors=[{"family": "Example?"}])
+        with self.assertRaisesRegex(IdentityReview, "markers"):
+            plan_import([old], {})
+
+    def _index_byline(self, line, *, stale=False, records=None):
+        papers, work = self.root / "papers", self.root / "index"
+        papers.mkdir()
+        work.mkdir()
+        path, catalog = papers / "sample.pdf", self.root / "catalog.json"
+        with fitz.open() as pdf:
+            page = pdf.new_page()
+            page.insert_text((40, 60), TITLE)
+            page.insert_text((40, 90), line)
+            page.insert_text((40, 120), "Published 2024")
+            pdf.set_metadata({"title": TITLE, "subject": "DOI: 10.5555/demo-a"})
+            pdf.save(path)
+        if stale:
+            sha = sha256_file(path)
+            (work / "pdf_identity_map.json").write_text(json.dumps({sha: "P037"}), encoding="utf-8")
+            old = {key: {"first_author_family": "Wrong"} for key in
+                   (f"v4|p30|{sha}", f"v4|p30|old-name|{sha}")}
+            (work / "pdf_parse_cache.json").write_text(json.dumps(old), encoding="utf-8")
+        args = index_pdf_folder.build_parser().parse_args([
+            "index", "--pdf-dir", str(papers), "--work-dir", str(work), "--output", str(catalog),
+            "--enl", str(self.root / "example.enl"), "--overwrite", "--enrich-missing-metadata",
+        ])
+        results = []
+        with (patch.object(index_pdf_folder, "list_process_pids", return_value=[]),
+              patch.object(index_pdf_folder, "copy_sdb_snapshot", return_value=work / "snapshot"),
+              patch.object(index_pdf_folder, "read_endnote_active_records", return_value=records or {}),
+              patch.object(index_pdf_folder, "read_library_id", return_value="demo"),
+              patch.object(index_pdf_folder, "enrich_metadata", side_effect=AssertionError("unexpected lookup"))):
+            for _ in range(2):
+                output = io.StringIO()
+                with redirect_stdout(output), redirect_stderr(io.StringIO()):
+                    self.assertEqual(index_pdf_folder.cmd_index(args), 0)
+                summary = json.loads(output.getvalue())
+                data = json.loads(catalog.read_text(encoding="utf-8"))
+                self.assertEqual(summary["items_preview"][0]["identity_review"],
+                                 data["items"][0].get("identity_review", ""))
+                results.append(data)
+        self.assertEqual([result["cache_hits"] for result in results], [0, 1])
+        return results
+
+    def test_cached_byline_is_reparsed_and_reuses_existing_id(self):
+        records = {7: article("old", record_id=7, issue="", abstract="")}
+        for catalog in self._index_byline("Alice Example1*¤, Bob Smith2", stale=True, records=records):
+            self.assertEqual(catalog["status"], "PASS")
+            self.assertEqual(catalog["review_pdf_count"], 0)
+            self.assertEqual(catalog["new_pdf_count"], 0)
+            self.assertEqual(plan_import(catalog["items"], records), ({"P037": 7}, {}, {}))
+
+    def test_review_is_visible_and_never_counted_as_new(self):
+        for catalog in self._index_byline("Alice Example?, Bob Smith2"):
+            self.assertEqual(catalog["status"], "REVIEW")
+            self.assertEqual(catalog["review_pdf_ids"], ["P001"])
+            self.assertEqual(catalog["review_pdf_count"], 1)
+            self.assertEqual(catalog["new_pdf_count"], 0)
+            self.assertFalse(catalog["items"][0]["authors"])
+            with self.assertRaisesRegex(IdentityReview, "byline"):
+                plan_import(catalog["items"], {})
+
+    def test_same_doi_with_real_author_conflict_stays_blocked(self):
+        records = {7: article("old")}
+        for catalog in self._index_byline("Alice Other1*¤, Bob Example2", records=records):
+            self.assertEqual(catalog["status"], "REVIEW")
+            self.assertEqual(catalog["new_pdf_count"], 0)
+            self.assertEqual(catalog["in_library_count"], 0)
+            with self.assertRaisesRegex(IdentityReview, "conflicting matches"):
+                plan_import(catalog["items"], records)
+
+    def test_similar_distinct_work_can_still_be_imported(self):
+        different = article("P1", doi="10.5555/demo-b", title="Archiving final outputs of an unrelated example")
+        resolved, pending, _ = plan_import([different], {7: article("old")})
+        self.assertEqual(resolved, {})
+        self.assertEqual(list(pending), ["P1"])
+
     def test_stale_catalog_number_is_never_identity(self):
         unrelated = article("other", title="A different paper", doi="10.5555/demo-b")
         resolved, pending, _ = plan_import([article("P1", record_id=42)], {42: unrelated, 9: article("target")})

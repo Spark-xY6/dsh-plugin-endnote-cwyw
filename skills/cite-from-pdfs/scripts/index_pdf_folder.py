@@ -17,6 +17,7 @@ import json
 import math
 import re
 import sys
+import unicodedata
 import urllib.parse
 from pathlib import Path
 from uuid import uuid4
@@ -43,7 +44,7 @@ from _common import (
     tokenize_scientific,
     write_json_atomic,
 )
-from reference_identity import IdentityReview, RecordIndex
+from reference_identity import IdentityReview, RecordIndex, new_reference_issue, pdf_author_issue
 
 
 DOI_PREF_RE = re.compile(
@@ -206,6 +207,73 @@ def order_page_blocks(blocks: list[tuple], page_width: float) -> list[tuple]:
     return sorted(text_blocks, key=lambda b: (round(float(b[1]), 1), round(float(b[0]), 1)))
 
 
+# Markers belong to the preceding name, including comma-separated affiliations
+# and publisher symbols for current address, equal contribution or correspondence.
+# Only consume a suffix at a name boundary. Never strip punctuation inside a name.
+_MARK = r"(?:[0-9¹²³⁰⁴⁵⁶⁷⁸⁹]|¤[a-z]?|[*†‡§¶☯#✉∗⁎‖])"
+_BYLINE_SUFFIX = re.compile(
+    rf"(?<=[^\W\d_])(?![ \t]*\d{{4}})(?:[ \t]*(?:,[ \t]*)?{_MARK}){{1,16}}(?=[ \t]*(?:[,;，；\r\n]|\band\b|&|$))",
+    re.IGNORECASE,
+)
+_BYLINE_STOP = re.compile(
+    r"@|https?://|\b(?:doi|university|institute|department|school|laboratory|college|center|centre|"
+    r"hospital|academy|accepted|received|published|abstract|summary|introduction|keywords|"
+    r"open access|research article|author information|correspondence|original article)\b|\d{4,}",
+    re.IGNORECASE,
+)
+
+
+def _clean_author_text(value: str) -> str:
+    return _BYLINE_SUFFIX.sub("", unicodedata.normalize("NFC", value))
+
+
+def _looks_like_name(value: str) -> bool:
+    parts = value.split()
+    particles = {"van", "von", "de", "del", "della", "der", "den", "la", "le", "du", "di", "da", "dos"}
+    return (
+        2 <= len(parts) <= 7 and parts[0][0].isupper() and parts[-1][0].isupper()
+        and all(part.casefold() in particles or (
+            part[0].isupper() and all(c.isalpha() or c in ".'’-‐‑" for c in part)
+        ) for part in parts)
+    )
+
+
+def _page_authors(page1_text: str, title: str) -> list[dict[str, str]]:
+    lines = [line.strip() for line in page1_text.splitlines()[:25] if line.strip()]
+    norm_title = normalize_title(title)
+    # Skip the entire title, including a continuation that looks like a name.
+    start = None
+    for pos, line in enumerate(lines):
+        fragment = normalize_title(line)
+        if fragment and norm_title and (fragment in norm_title or norm_title in fragment):
+            start = pos + 1
+        elif start is not None:
+            break
+    # Without a title anchor never scan ahead for a nicer-looking author.
+    # A plausible later line may in fact be the continuation of an unreadable name.
+    pos = start or 0
+    if pos >= len(lines) or _BYLINE_STOP.search(lines[pos]):
+        return []
+    line = lines[pos]
+    for following in lines[pos + 1:]:
+        if _BYLINE_STOP.search(following):
+            break
+        if line.endswith((",", ";", "，", "；", " and", " &")) or re.match(r"^(?:and|&)\s+", following):
+            line += " " + following
+        elif _looks_like_name(_clean_author_text(re.split(r"[,;，；]", following, maxsplit=1)[0].strip())):
+            line += ", " + following
+        else:
+            break
+    cleaned = _clean_author_text(line)
+    chunks = [c.strip() for c in re.split(r"[,;，；]|\s+(?:and|&)\s+", cleaned) if c.strip()]
+    valid = [_looks_like_name(chunk) for chunk in chunks]
+    if valid and all(valid) and (start is not None or not norm_title or len(chunks) >= 2):
+        return parse_endnote_authors("\n".join(chunks))
+    if any(valid) and not all(valid):
+        raise IdentityReview("Incomplete PDF byline; verify the first author and author order")
+    return []
+
+
 def _extract_offline_authors(
     meta: dict[str, object],
     xmp_xml: str,
@@ -213,10 +281,8 @@ def _extract_offline_authors(
     title: str,
 ) -> list[dict[str, str]]:
     """Extract authors offline via PDF Info, XMP dc:creator, or page-1 header byline."""
-    from_meta = parse_pdf_meta_authors(meta.get("author") or "")
-    if from_meta:
-        return from_meta
-
+    from_meta = parse_pdf_meta_authors(_clean_author_text(str(meta.get("author") or "")))
+    parsed_xmp = []
     if xmp_xml:
         creator_blocks = re.findall(r"<dc:creator[^>]*>(.*?)</dc:creator>", xmp_xml, re.IGNORECASE | re.DOTALL)
         raw_xmp: list[str] = []
@@ -227,46 +293,29 @@ def _extract_offline_authors(
             pdf_auth = re.findall(r"<pdf:Author[^>]*>(.*?)</pdf:Author>", xmp_xml, re.IGNORECASE | re.DOTALL)
             raw_xmp.extend(strip_xml_tags(a) for a in pdf_auth if strip_xml_tags(a))
         if raw_xmp:
+            raw_xmp = [_clean_author_text(value) for value in raw_xmp]
             parsed_xmp = (
                 parse_endnote_authors("\n".join(raw_xmp))
                 if len(raw_xmp) > 1
                 else parse_pdf_meta_authors(raw_xmp[0])
             )
-            if parsed_xmp:
-                return parsed_xmp
-
-    if page1_text:
-        norm_title = normalize_title(title)
-        affil_re = re.compile(
-            r"@|https?://|\b(?:doi|university|institute|department|school|laboratory|college|center|centre|hospital|academy|accepted|received|published|abstract|summary|keywords)\b|\d{4,}",
-            re.IGNORECASE,
-        )
-        past_title = not bool(norm_title)
-        for line in [ln.strip() for ln in page1_text.splitlines()[:25] if ln.strip()]:
-            if re.fullmatch(r"(?:abstract|summary|introduction)", line, re.IGNORECASE):
-                break
-            if not past_title and norm_title and normalize_title(line) and (
-                normalize_title(line) in norm_title or norm_title in normalize_title(line)
-            ):
-                past_title = True
-                continue
-            if affil_re.search(line) or len(line) > 140 or ("." in line and not re.search(r"\b[A-Z]\.", line)):
-                continue
-            cleaned = re.sub(r"(?<=[A-Za-z])[0-9*†‡§]+(?:,[0-9*†‡§]+)*", "", line)
-            chunks = [c.strip() for c in re.split(r"\s*,\s*|\s*;\s*|\s+and\s+", cleaned) if c.strip()]
-            particles = {"van", "von", "de", "del", "della", "der", "den", "la", "le", "du", "di", "da", "dos"}
-            name_chunks = [
-                c for c in chunks
-                if 2 <= len(c.split()) <= 5
-                and re.match(r"^[A-Z][\w'.-]*$", c.split()[0])
-                and re.match(r"^[A-Z][\w'.-]*$", c.split()[-1])
-                and all(re.match(r"^[A-Z][\w'.-]*$", w) or w.casefold() in particles for w in c.split())
-            ]
-            if name_chunks and (past_title or len(name_chunks) >= 2):
-                byline_authors = parse_endnote_authors("\n".join(name_chunks))
-                if byline_authors:
-                    return byline_authors
-    return []
+    byline = _page_authors(page1_text, title)
+    sources = [group for group in (from_meta, parsed_xmp, byline) if group]
+    if not sources:
+        return []
+    # PDF Info sometimes lists only the first author. Accept a longer source
+    # only if the family names agree in every overlapping position.
+    longest = max(sources, key=len)
+    for group in sources:
+        issue = pdf_author_issue(group)
+        if issue:
+            raise IdentityReview(issue)
+        for a, b in zip(group, longest):
+            given_a, given_b = (normalize_title(author.get("given")) for author in (a, b))
+            if (normalize_author_family(a["family"]) != normalize_author_family(b["family"])
+                    or (given_a and given_b and given_a[0] != given_b[0])):
+                raise IdentityReview("PDF Info, XMP or page byline disagree on author order")
+    return longest
 
 
 def extract_pdf_record(
@@ -340,9 +389,14 @@ def extract_pdf_record(
             title = ""
 
         year = heuristic_year_from_pages(pages_text)
-        offline_authors = _extract_offline_authors(
-            meta, xmp_xml, pages_text[0] if pages_text else "", title
-        )
+        author_review = ""
+        try:
+            offline_authors = _extract_offline_authors(
+                meta, xmp_xml, pages_text[0] if pages_text else "", title
+            )
+        except IdentityReview as exc:
+            offline_authors = []
+            author_review = str(exc)
         total_text_chars = sum(len(" ".join(t.split())) for t in pages_text)
         needs_ocr = bool(total_pages > 0 and total_text_chars < 80)
         abstract_guess = ""
@@ -367,6 +421,7 @@ def extract_pdf_record(
         "heuristic_year": year,
         "first_page_imprint": " ".join(pages_text[0].split())[:600] if pages_text else "",
         "authors": offline_authors,
+        "author_review": author_review,
         "first_author_family": first_author_family(offline_authors),
         "needs_ocr": needs_ocr,
         "heuristic_abstract": abstract_guess,
@@ -770,10 +825,9 @@ def _cmd_index(args: argparse.Namespace) -> int:
             duplicate_paths.append({"pdf_id": pdf_id, "relative_path": rel_posix, "pdf_sha256": sha256})
             continue
         seen_hashes.add(sha256)
-        cache_key = f"v4|p{max_pages}|{sha256}"
-        legacy_keys = [key for key in cache if key.startswith(f"v4|p{max_pages}|") and key.endswith("|" + sha256)]
-        if cache_key not in cache and legacy_keys:
-            cache[cache_key] = cache[legacy_keys[0]]
+        # Reparse v4 entries even when the bytes are unchanged. The stable
+        # content-to-PDF-ID map is separate and must survive this migration.
+        cache_key = f"v5|p{max_pages}|{sha256}"
         print(f"[INDEX] {idx}/{len(pdf_files)} PDF files; cached={cache_hits}", file=sys.stderr)
         if cache_key in cache:
             parsed = dict(cache[cache_key])
@@ -790,11 +844,12 @@ def _cmd_index(args: argparse.Namespace) -> int:
         if pdf_path.stat().st_mtime_ns != stat.st_mtime_ns:
             raise RuntimeError(f"PDF changed during indexing: {pdf_path}")
 
-        identity_review = ""
+        identity_review = parsed.get("author_review", "")
+        rid = None
         try:
-            rid = record_index.match(parsed, getattr(args, "preferred_ids", ()))
+            if not identity_review:
+                rid = record_index.match(parsed, getattr(args, "preferred_ids", ()))
         except IdentityReview as exc:
-            rid = None
             identity_review = str(exc)
         matched = records.get(rid)
         if matched and parsed.get("identifier_layer") in {"page_text", "xmp_xml", "pdf_info"}:
@@ -836,7 +891,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
             enriched: dict[str, object] = {}
             source = "pdf_heuristic"
             network_mode = "not_requested"
-            if args.enrich_missing_metadata:
+            if args.enrich_missing_metadata and not identity_review:
                 enriched, source, network_mode = enrich_metadata(parsed)
             found_doi = normalize_doi(enriched.get("doi"))
             pdf_doi = normalize_doi(parsed.get("doi"))
@@ -908,8 +963,12 @@ def _cmd_index(args: argparse.Namespace) -> int:
     write_json_atomic(identity_path, identities, overwrite=True)
     write_json_atomic(alias_path, aliases, overwrite=True)
 
+    for item in items:
+        if not item["in_library"] and not item.get("identity_review"):
+            item["identity_review"] = new_reference_issue(item)
+    review_ids = [i["pdf_id"] for i in items if i.get("identity_review") or i["is_retracted"]]
     catalog = {
-        "status": "REVIEW" if skipped_pdfs else "PASS",
+        "status": "REVIEW" if skipped_pdfs or review_ids else "PASS",
         "pdf_dir": str(pdf_dir),
         "enl_path": str(args.enl.resolve()) if args.enl else None,
         "library_id": library_id,
@@ -918,7 +977,10 @@ def _cmd_index(args: argparse.Namespace) -> int:
         "max_pages": max_pages,
         "pdf_count": len(items),
         "in_library_count": sum(1 for item in items if item["in_library"]),
-        "new_pdf_count": sum(1 for item in items if not item["in_library"]),
+        "new_pdf_count": sum(1 for i in items if not i["in_library"]
+                             and not i.get("identity_review") and not i["is_retracted"]),
+        "review_pdf_count": len(review_ids),
+        "review_pdf_ids": review_ids,
         "skipped_pdf_count": len(skipped_pdfs),
         "skipped_pdfs": skipped_pdfs,
         "cache_hits": cache_hits,
@@ -951,6 +1013,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
             "metadata_source": i["metadata_source"],
             "identifier_layer": i.get("identifier_layer", "none"),
             "is_retracted": i.get("is_retracted", False),
+            "identity_review": i.get("identity_review", ""),
             "first_author_family": i["first_author_family"],
             "year": i["year"],
             "doi": i["doi"],

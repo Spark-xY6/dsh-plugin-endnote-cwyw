@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 import re
+import unicodedata
 
 from _common import normalize_author_family, normalize_doi, normalize_title, pubmed_id, text
 
@@ -101,6 +102,29 @@ def compare(left: Identity, right: Identity) -> str:
 
 class IdentityReview(ValueError):
     pass
+
+
+def pdf_author_issue(authors) -> str:
+    """Flag leftover affiliation symbols or damaged names before normalization."""
+    for author in authors:
+        if not isinstance(author, dict) or not normalize_author_family(author.get("family")):
+            return "missing PDF author family name"
+        for key in ("family", "given"):
+            name = unicodedata.normalize("NFC", text(author.get(key)))
+            if any(not (c.isalpha() or c.isspace() or unicodedata.category(c).startswith("M")
+                        or c in ".'’-‐‑") for c in name):
+                return "unparsed PDF author markers; verify the byline"
+    return ""
+
+
+def new_reference_issue(item) -> str:
+    """Use one minimum metadata rule for the catalog and the actual import."""
+    if not (
+        item.get("title") and item.get("authors") and item.get("first_author_family")
+        and re.fullmatch(r"(?:18|19|20)\d{2}", str(item.get("year", "")))
+    ):
+        return "missing title, author or 4-digit year"
+    return ""
 
 
 class RecordIndex:

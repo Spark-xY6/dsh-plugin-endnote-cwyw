@@ -28,14 +28,16 @@ from uuid import uuid4
 from _common import (
     check_work_path,
     copy_sdb_snapshot,
+    first_author_family,
     list_process_pids,
+    normalize_author_family,
     read_endnote_active_records,
     read_library_id,
     require_closed_pair,
     resolve_endnote_exe,
     sdb_path_for_enl,
 )
-from reference_identity import Identity, IdentityReview, RecordIndex, compare
+from reference_identity import Identity, IdentityReview, RecordIndex, compare, new_reference_issue, pdf_author_issue
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "endnote-cwyw/scripts"))
@@ -534,6 +536,15 @@ def plan_import(items, records, preferred=(), library_id=None):
         pdf_id = item["pdf_id"]
         if item.get("identity_review") or item.get("is_retracted"):
             raise IdentityReview(f"{pdf_id}: {item.get('identity_review') or 'retraction flagged'}")
+        # The first-author key is used for matching, but the ordered list is
+        # exported to EndNote. A stale or partly edited PDF catalog can disagree.
+        if item.get("pdf_path") and item.get("authors"):
+            issue = pdf_author_issue(item["authors"])
+            if issue:
+                raise IdentityReview(f"{pdf_id}: {issue}")
+            if (normalize_author_family(first_author_family(item["authors"]))
+                    != normalize_author_family(item.get("first_author_family"))):
+                raise IdentityReview(f"{pdf_id}: first author disagrees with the ordered PDF author list")
         original = item.get("original_id")
         if library_id and item.get("library_ids") == [library_id] and original in records:
             if compare(Identity.from_record(item), Identity.from_record(records[original])) not in {"doi", "pmid", "title_author_year", "title_variant"}:
@@ -545,12 +556,9 @@ def plan_import(items, records, preferred=(), library_id=None):
             add_member(("existing", rid), item)
             resolved[pdf_id] = rid
             continue
-        if not (
-            item.get("title") and item.get("authors")
-            and item.get("first_author_family")
-            and re.fullmatch(r"(?:18|19|20)\d{2}", str(item.get("year", "")))
-        ):
-            raise IdentityReview(f"{pdf_id}: missing title, author or 4-digit year")
+        issue = new_reference_issue(item)
+        if issue:
+            raise IdentityReview(f"{pdf_id}: {issue}")
         alias = RecordIndex(pending).match(item)
         if alias is None:
             pending[pdf_id] = dict(item)

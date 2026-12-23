@@ -46,6 +46,8 @@ Every newly placed PDF needs a `sources` entry. Page 1 is the first page of the 
 
 ## Bibliographic identity
 
+- Re-index existing folders after upgrading. Old byline parses are ignored, while stable PDF IDs are retained. The first pass reads the PDFs again. Review the first author against the original page before importing.
+- A complete scan can return exit code 0 with `status: REVIEW`. Check `review_pdf_ids` and each item's `identity_review` or retraction flag. Resolve any selected item under review before import. `new_pdf_count` counts unblocked PDF candidates. Use the preview's `planned_new_works` for the number of new records after matching and grouping.
 - DOI and explicitly identified PMID have priority. Conflicting identifiers for otherwise similar works or contradictory metadata go to review. DOI/PMID are compared with bibliographic details; catalog record IDs never authorize reuse.
 - When identifiers are unavailable, exact normalized titles require matching first-author family and year. Close title variants additionally require a matching journal or matching volume and first page. Short titles, changes in year and weak variants need corroboration. Resolve a preprint versus the published article explicitly when identifiers conflict.
 - Within the same library, prefer an equivalent record already cited by the document. Multiple proven equivalent IDs collapse to one for this document, without deleting entries or disrupting other documents pointing to them. The same rule deduplicates newly selected articles in one batch and avoids reinsertion on rerun against the updated library.
