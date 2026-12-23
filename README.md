@@ -1,6 +1,6 @@
 # EndNote 文献库与论文引文助手 (`dsh-plugin-endnote-cwyw`)
 
-[English](README.en.md) · [下载安装包 v0.12.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.12.0) · [版本历史](docs/CHANGELOG.md) · [验收记录](docs/evaluation.md)
+[English](README.en.md) · [下载安装包 v0.13.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.13.0) · [版本历史](docs/CHANGELOG.md) · [验收记录](docs/evaluation.md)
 
 面向科研写作的 **Windows / macOS** 双端助手，打通 **EndNote 长期理库 → 本地 PDF 原页核验与插引文 → 合作者异库 Word 稿重绑与混排排雷** 全流程。所有修改均在隔离副本上执行，生成可继续在 Word 里增删、投稿一键切换期刊格式的**真活引文**（官方 EndNote CWYW 域），原论文、原库与源 PDF 全程保持零改动。
 
@@ -14,21 +14,21 @@
 ## 3 步安装，30 秒上手
 
 **方式一｜通用智能体技能包（推荐：玻尔科学空间 / Codex / Claude Code 等）**
-1. 前往 [GitHub Release v0.12.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.12.0) 下载 `endnote-cwyw-skills-0.12.0.zip`（与仓库逐字节一致）。
+1. 前往 [GitHub Release v0.13.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.13.0) 下载 `endnote-cwyw-skills-0.13.0.zip`（与仓库逐字节一致）。
 2. 解压得到 `endnote-cwyw` 与 `cite-from-pdfs` 两个文件夹（每个文件夹内直接含 `SKILL.md`）。
 3. 放入你的技能目录（如工作空间 `.bohrium/skills/`、`.dsh/skills/` 或 `~/.agents/skills/`），在对话中输入 `/endnote-cwyw` 或 `/cite-from-pdfs` 即可触发。
 
 **方式二｜DSH 命令行插件包**
-下载同页的 `dsh-plugin-endnote-cwyw-0.12.0.tgz`（或在仓库根目录运行 `npm pack`）后安装：
+下载同页的 `dsh-plugin-endnote-cwyw-0.13.0.tgz`（或在仓库根目录运行 `npm pack`）后安装：
 
 ```zsh
 # macOS
-dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.12.0.tgz"
+dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.13.0.tgz"
 ```
 
 ```powershell
 # Windows
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.12.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.13.0.tgz').Path
 ```
 
 **装好后直接发一句就能用：**
@@ -65,4 +65,4 @@ conda run -n base python -B -X utf8 skills/cite-from-pdfs/scripts/doctor.py
 ## 进阶指南与边界
 
 - **文档索引**：[新手找库与三步引导](skills/endnote-cwyw/references/first-use.md) · [补引、持久索引与排障](skills/cite-from-pdfs/references/workflow-and-troubleshooting.md) · [Mac 版工作流](skills/endnote-cwyw/references/macos-cwyw-workflow.md) · [交接与固定主库](skills/endnote-cwyw/references/handoff-and-master-library.md) · [混排排查兼容边界](skills/endnote-cwyw/references/citation-review.md) · [人工接续规范](skills/endnote-cwyw/references/manual-handoff.md) · [版本历史](docs/CHANGELOG.md) · [同类方案](docs/landscape.md) · [MIT License](LICENSE)
-- **诚实边界**：只读静态体检报告（`PASS` / `REVIEW`）仅覆盖已检查的正文与常规表格域；脚注/尾注、文本框、公式、纯文本作者—年份引文以及论文是否支持某条科学论断仍需人工复核。历史原生桌面结果均保留原测试版本归属（Windows 实测至 v0.11.0，Mac 示例副本实测至 v0.10.0）。
+- **验证范围**：v0.13.0 在 Windows 的 Word 16 和 EndNote 21 上用隔离样例验证了写入、重开刷新、删除和重插。引文与书目条数同步从 2 变为 1，再回到 2，并完成了 Nature → APA 7th → Nature 切换。macOS 桌面样例上次实测为 v0.10.0。只读体检覆盖已检查的正文与常规表格域，脚注、尾注、文本框、公式、纯文本作者—年份引文及论文是否支持具体论断仍需人工复核。

@@ -36,12 +36,18 @@ for _p in (str(SCRIPTS_DIR), str(CITE_SCRIPTS_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from _common import require_closed_pair
+from _common import require_closed_pair, text as endnote_text
 from audit_cwyw_docx import audit as audit_cwyw
 from discover_library import discover as discover_libraries, is_link as is_reparse_or_link
 
 SCHEMA = "endnote-quickstart-triage/1"
-PLUGIN_ROOT = SCRIPTS_DIR.parents[2]
+VERSION = "0.13.0"
+# A standalone ZIP has no repository root. Its grandparent may be the user's
+# entire project or Downloads folder, neither of which is plugin code.
+SKILL_ROOTS = (SCRIPTS_DIR.parent, CITE_SCRIPTS_DIR.parent)
+PLUGIN_ROOT = SCRIPTS_DIR.parents[2] if SCRIPTS_DIR.parents[1].name == "skills" and (
+    SCRIPTS_DIR.parents[2] / "package.json"
+).is_file() else None
 UNSAFE_DIR_NAMES = {".git", "skills", "scripts", "src", "bin", "codings"}
 DEMO_LIBRARY_ID = "demo-endnote-lib-0120"
 DEMO_RECORDS = {
@@ -126,8 +132,10 @@ def validate_out_dir(out_dir: Path) -> Path:
         raise ValueError(f"Output path exists and is not a directory: {out_dir}")
     if _has_unsafe_output_ancestor(raw) or _has_unsafe_output_ancestor(resolved):
         raise ValueError(f"Output directory must be outside .Data and code directories: {out_dir}")
-    if resolved == PLUGIN_ROOT or resolved.is_relative_to(PLUGIN_ROOT):
-        raise ValueError(f"Output directory must be outside the plugin repository: {out_dir}")
+    if (PLUGIN_ROOT and resolved.is_relative_to(PLUGIN_ROOT)) or any(
+        resolved.is_relative_to(folder) for folder in SKILL_ROOTS
+    ):
+        raise ValueError(f"Output directory must be outside the plugin and skill directories: {out_dir}")
     return resolved
 
 
@@ -139,14 +147,23 @@ def validate_input_file(path: Path, suffix: str) -> Path:
     return resolved
 
 
+def _publish_report(source: Path, target: Path) -> None:
+    """Publish one staged file without replacing a concurrent writer's output."""
+    if os.name == "nt":
+        os.rename(source, target)
+    else:
+        os.link(source, target)
+
+
 def _write_reports_atomic(out_dir: Path, payload: dict[str, str]) -> None:
-    """Write all named report files atomically after verifying none already exist."""
+    """Publish each staged report exclusively and only roll back our own files."""
     targets = {name: out_dir / name for name in payload}
     for path in targets.values():
         if path.exists() or path.is_symlink():
             raise FileExistsError(f"Refusing to overwrite existing output: {path}")
     out_dir.mkdir(parents=True, exist_ok=True)
     staged: list[tuple[Path, Path]] = []
+    published: list[tuple[Path, os.stat_result]] = []
     try:
         for name, text_value in payload.items():
             fd, tmp_name = tempfile.mkstemp(prefix=f".{name}.", suffix=".tmp", dir=out_dir)
@@ -159,12 +176,20 @@ def _write_reports_atomic(out_dir: Path, payload: dict[str, str]) -> None:
                 raise
             staged.append((tmp_path, targets[name]))
         for tmp_path, dest_path in staged:
-            os.replace(tmp_path, dest_path)
+            identity = tmp_path.stat()
+            _publish_report(tmp_path, dest_path)
+            published.append((dest_path, identity))
     except Exception:
-        for tmp_path, dest_path in staged:
-            tmp_path.unlink(missing_ok=True)
-            dest_path.unlink(missing_ok=True)
+        for target, identity in published:
+            try:
+                if os.path.samestat(identity, target.lstat()):
+                    target.unlink()
+            except FileNotFoundError:
+                pass
         raise
+    finally:
+        for tmp_path, _ in staged:
+            tmp_path.unlink(missing_ok=True)
 
 
 def _is_endnote_running_win32() -> bool:
@@ -315,6 +340,8 @@ def probe_capabilities() -> dict[str, object]:
         native_missing.append("Microsoft Word")
     if not endnote_ok:
         native_missing.append("EndNote Desktop")
+    if sys.platform == "win32" and not cwyw_ok:
+        native_missing.append("EndNote CWYW Word add-in")
     if sys.platform == "win32" and not modules["pywin32"]:
         native_missing.append("pywin32")
     if not modules["lxml"]:
@@ -430,7 +457,7 @@ def create_demo_sandbox(out_dir: Path) -> tuple[Path, Path, Path]:
     demo_dir.mkdir(parents=True, exist_ok=False)
 
     enl = demo_dir / "DemoLib.enl"
-    enl.write_bytes(b"Synthetic EndNote Demo Library Marker (quickstart v0.12.0)")
+    enl.write_bytes(f"Synthetic EndNote Demo Library Marker (quickstart v{VERSION})".encode("ascii"))
     sdb = demo_dir / "DemoLib.Data" / "sdb" / "sdb.eni"
     sdb.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(sdb)) as conn, conn:
@@ -514,7 +541,7 @@ def _load_library_summary_stdlib(snapshot: Path) -> tuple[str, int, list[tuple[i
         if null_ids:
             raise ValueError("EndNote refs table contains NULL record ids")
         row = conn.execute("SELECT value FROM misc WHERE code=14 AND subcode=0").fetchone()
-        lib_id = str(row[0]).strip() if row and row[0] is not None else ""
+        lib_id = endnote_text(row[0]).strip() if row else ""
         where = " WHERE COALESCE(trash_state, 0) = 0" if "trash_state" in cols else ""
         active_count = int(conn.execute(f"SELECT COUNT(*) FROM refs{where}").fetchone()[0])
         links: list[tuple[int, str, int, int]] = []
@@ -1472,7 +1499,7 @@ def _render_html(report: dict) -> str:
 
     caps = report["capabilities"]
     native_note = (
-        "已检测到本机 Word / EndNote 及所需组件，确认映射后可直接由官方插件在副本上刷出可编辑活引文。"
+        "本机环境初检通过。请在副本上用 Word 和 EndNote 实际刷新，确认加载项能正常工作。"
         if caps["native_formatting_ready"]
         else "当前环境可零依赖完成 Word 筛查、两稿对照与找库；若需在副本自动刷出活引文，再补齐：" + "、".join(caps["native_missing"])
     )
@@ -1937,7 +1964,7 @@ def run_quickstart(
 
     report = {
         "schema": SCHEMA,
-        "version": "0.12.0",
+        "version": VERSION,
         "generated_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
         "mode": mode,
         "status": status,

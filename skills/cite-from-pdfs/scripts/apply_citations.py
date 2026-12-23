@@ -192,6 +192,20 @@ def verify_record_table(before, after):
             raise RuntimeError("Word use changed the EndNote library's reference table")
 
 
+def audited_rebind_summary(summary, proof):
+    """Keep preparation history separate from the state of the saved delivery."""
+    if not summary or not summary.get("rebound"):
+        return summary
+    if proof["status"] != "PASS" or proof["fields"]["temporary_citations_remaining"] != 0:
+        raise RuntimeError("Rebound citations did not pass the final Word audit")
+    return {
+        **summary,
+        "preparation_stage": summary["delivery_stage"],
+        "delivery_stage": "FORMATTED_AND_AUDITED",
+        "temporary_citations_remaining": 0,
+    }
+
+
 def finalize(work, ready):
     if any(sha256_file(Path(path)) != expected for path, expected in ready.get("project_protected_hashes", {}).items()):
         raise RuntimeError("Protected project document/config changed after preparation")
@@ -271,7 +285,7 @@ def finalize(work, ready):
         "new_record_ids": sync["new_record_ids"], "before_active_count": sync["before_active_count"],
         "after_active_count": sync["after_active_count"],
         "rebound_existing_citations": ready["rebound_existing_citations"],
-        "rebind_summary": ready.get("rebind_summary"),
+        "rebind_summary": audited_rebind_summary(ready.get("rebind_summary"), proof),
         "verified_pages": ready["verified_pages"],
         "source_sha256": source_hash, "source_library_signature": signature, "word": proof,
         "status_scope": "Prepared citation placement, identity, source preservation and native formatting; see verification for untested operations",

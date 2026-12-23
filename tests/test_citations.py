@@ -566,6 +566,19 @@ class CitationTests(unittest.TestCase):
         self.assertTrue(summary["stale_reflist_retained_until_native_format"])
         self.assertEqual(summary["mappings"][0]["source_record_id"], 17)
         self.assertEqual(summary["mappings"][0]["target_record_id"], 827)
+        proof = {"status": "PASS", "fields": {"temporary_citations_remaining": 0}}
+        final = apply_citations.audited_rebind_summary(summary, proof)
+        self.assertEqual(final["delivery_stage"], "FORMATTED_AND_AUDITED")
+        self.assertEqual(final["preparation_stage"], "PREPARED_TEMPORARY_CITATIONS_REQUIRES_NATIVE_REFRESH")
+        self.assertEqual(summary["delivery_stage"], final["preparation_stage"])
+        self.assertEqual(final["mappings"], summary["mappings"])
+        self.assertEqual(final["temporary_citations_remaining"], 0)
+        self.assertIsNone(apply_citations.audited_rebind_summary(None, proof))
+        for status, remaining in (("FAIL", 0), ("PASS", 1)):
+            with self.assertRaises(RuntimeError):
+                apply_citations.audited_rebind_summary(
+                    summary, {"status": status, "fields": {"temporary_citations_remaining": remaining}}
+                )
 
 
 if __name__ == "__main__":

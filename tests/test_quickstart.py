@@ -19,7 +19,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import audit_cwyw_docx
 import quickstart
-from test_handoff import create_docx, create_library
+from test_handoff import LIBRARY_ID, create_docx, create_library
 
 
 def add_body_paragraph(docx_path: Path, inner_xml: str) -> None:
@@ -46,6 +46,51 @@ class QuickstartTests(unittest.TestCase):
         payload = json.loads(out.getvalue()) if out.getvalue().strip() else {}
         return code, payload, err.getvalue()
 
+    def test_release_version_matches_both_distributions(self):
+        root = SCRIPTS.parents[2]
+        version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
+        lock = json.loads((root / "package-lock.json").read_text(encoding="utf-8"))
+        self.assertEqual(lock["version"], version)
+        self.assertEqual(lock["packages"][""]["version"], version)
+        self.assertEqual(quickstart.VERSION, version)
+        for skill in ("endnote-cwyw", "cite-from-pdfs"):
+            guide = (root / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn(f"**v{version} ", guide)
+
+    def test_windows_missing_addin_does_not_report_ready(self):
+        with (
+            patch.object(quickstart.sys, "platform", "win32"),
+            patch.object(quickstart, "_reg_app_present", side_effect=[True, True, False]),
+            patch.object(quickstart, "_pywin32_imports_ok", return_value=True),
+            patch.object(quickstart.importlib.util, "find_spec", return_value=True),
+        ):
+            caps = quickstart.probe_capabilities()
+        self.assertFalse(caps["native_formatting_ready"])
+        self.assertEqual(caps["native_missing"], ["EndNote CWYW Word add-in"])
+
+    def test_output_collision_preserves_other_writer_and_rolls_back(self):
+        publish = quickstart._publish_report
+        out = self.root / "race"
+
+        def race(source, target):
+            if target.name == "report.html":
+                target.write_text("other", encoding="utf-8")
+            publish(source, target)
+
+        with patch.object(quickstart, "_publish_report", side_effect=race):
+            with self.assertRaises(FileExistsError):
+                quickstart._write_reports_atomic(out, {"report.md": "first", "report.html": "second"})
+        self.assertEqual(list(out.iterdir()), [out / "report.html"])
+        self.assertEqual((out / "report.html").read_text(encoding="utf-8"), "other")
+
+    def test_standalone_output_can_sit_next_to_extracted_skills(self):
+        folders = (self.root / "unpacked" / "endnote-cwyw", self.root / "unpacked" / "cite-from-pdfs")
+        with patch.object(quickstart, "PLUGIN_ROOT", None), patch.object(quickstart, "SKILL_ROOTS", folders):
+            self.assertEqual(quickstart.validate_out_dir(self.root / "out"), self.root / "out")
+            for folder in folders:
+                with self.assertRaises(ValueError):
+                    quickstart.validate_out_dir(folder / "out")
+
     def test_demo_end_to_end_stdlib_and_offline_html(self):
         out_dir = self.root / "demo-out"
         with patch.object(quickstart, "is_endnote_running", return_value=True):
@@ -61,6 +106,7 @@ class QuickstartTests(unittest.TestCase):
 
         report = json.loads((out_dir / "report.json").read_text(encoding="utf-8"))
         self.assertEqual(report["schema"], "endnote-quickstart-triage/1")
+        self.assertEqual(report["version"], quickstart.VERSION)
         self.assertTrue(report["inputs_unchanged"])
         self.assertEqual(report["library_check"]["state"], "VERIFIED_CLOSED")
         self.assertEqual(report["counts"]["missing_internal_pdfs"], 1)
@@ -138,6 +184,11 @@ class QuickstartTests(unittest.TestCase):
     def test_mixed_draft_with_closed_enl_and_order_independent_pdf_precedence(self):
         enl = create_library(self.root, name="TargetLib", links=((1, "folder/paper.pdf"), (1, r"C:\external\secret.pdf")))
         docx = create_docx(self.root / "mixed.docx")
+        # EndNote 21 may store the same library identifier as a BLOB or TEXT.
+        sdb = enl.with_suffix(".Data") / "sdb" / "sdb.eni"
+        self.assertEqual(quickstart._load_library_summary_stdlib(sdb)[0], LIBRARY_ID)
+        with closing(sqlite3.connect(sdb)) as db, db:
+            db.execute("UPDATE misc SET value=CAST(value AS BLOB) WHERE code=14 AND subcode=0")
         add_body_paragraph(
             docx,
             '<w:p><w:r><w:t>Drafting note {Temp, 2025 #2} and typed [99].</w:t></w:r></w:p>',
@@ -147,6 +198,7 @@ class QuickstartTests(unittest.TestCase):
         self.assertEqual(report["status"], "REVIEW")
         self.assertEqual(report["library_check"]["state"], "VERIFIED_CLOSED")
         self.assertEqual(report["library_check"]["attachments_by_record"]["1"]["status"], "EXTERNAL_PATH")
+        self.assertEqual(report["library_check"]["library_id"], LIBRARY_ID)
         self.assertEqual(report["counts"]["temporary_markers"], 1)
         self.assertEqual(report["counts"]["typed_candidates"], 1)
 

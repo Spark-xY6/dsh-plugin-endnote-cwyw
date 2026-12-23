@@ -1,6 +1,6 @@
 # EndNote Library & Editable Word Citation Assistant (`dsh-plugin-endnote-cwyw`)
 
-[简体中文](README.md) · [Download v0.12.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.12.0) · [Changelog](docs/CHANGELOG.md) · [Evaluation](docs/evaluation.md)
+[简体中文](README.md) · [Download v0.13.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.13.0) · [Changelog](docs/CHANGELOG.md) · [Evaluation](docs/evaluation.md)
 
 A cross-platform **Windows & macOS** assistant covering the full academic citation lifecycle: **long-term EndNote library maintenance, PDF page-verified CWYW insertion, collaborator cross-library rebinding, and mixed-citation screening**. Every change happens on isolated copies using the official EndNote Cite While You Write (CWYW) add-in so collaborators keep truly editable citations while source documents, libraries, and PDFs stay untouched.
 
@@ -14,21 +14,21 @@ A cross-platform **Windows & macOS** assistant covering the full academic citati
 ## Install in 3 Steps & Try in 30 Seconds
 
 **Option 1 — Standalone Skills Archive (Recommended: Bohrium / Codex / Claude Code / Agent CLIs)**
-1. Download `endnote-cwyw-skills-0.12.0.zip` from [GitHub Release v0.12.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.12.0).
+1. Download `endnote-cwyw-skills-0.13.0.zip` from [GitHub Release v0.13.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.13.0).
 2. Unzip it to get `endnote-cwyw/` and `cite-from-pdfs/` (each containing `SKILL.md`).
 3. Copy both folders into your agent skill directory (e.g., `.bohrium/skills/`, `.dsh/skills/`, or `~/.agents/skills/`), then invoke `/endnote-cwyw` or `/cite-from-pdfs`.
 
 **Option 2 — DSH Plugin Bundle**
-Download `dsh-plugin-endnote-cwyw-0.12.0.tgz` from the same release (or run `npm pack` at repo root):
+Download `dsh-plugin-endnote-cwyw-0.13.0.tgz` from the same release (or run `npm pack` at repo root):
 
 ```zsh
 # macOS
-dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.12.0.tgz"
+dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.13.0.tgz"
 ```
 
 ```powershell
 # Windows
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.12.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.13.0.tgz').Path
 ```
 
 **Prompts you can send right away:**
@@ -65,4 +65,4 @@ conda run -n base python -B -X utf8 skills/cite-from-pdfs/scripts/doctor.py
 ## Guides & Scope
 
 - **References**: [First-Use Guide](skills/endnote-cwyw/references/first-use.md) · [PDF Citations & Troubleshooting](skills/cite-from-pdfs/references/workflow-and-troubleshooting.md) · [macOS Guide](skills/endnote-cwyw/references/macos-cwyw-workflow.md) · [Handoff & Master Library](skills/endnote-cwyw/references/handoff-and-master-library.md) · [Mixed Citation Scope](skills/endnote-cwyw/references/citation-review.md) · [Manual Handoff](skills/endnote-cwyw/references/manual-handoff.md) · [Changelog](docs/CHANGELOG.md) · [Related Tools](docs/landscape.md) · [MIT License](LICENSE)
-- **Scope**: Static triage (`PASS`/`REVIEW`) covers requested XML body/table checks without launching Word; footnotes/endnotes (aside from temporary markers), text boxes, equations, plain author-date text, and scientific claim validity require human review. Native desktop test runs retain their tested version attribution (`v0.11.0` Windows, `v0.10.0` macOS sample copies).
+- **Scope**. On a Windows sample, v0.13.0 created editable fields in Word 16 with EndNote 21, reopened and refreshed the document, then removed and reinserted a citation. Both citation and bibliography counts went from 2 to 1 and back to 2. The displayed citations also changed from Nature to APA 7th and back. The most recent macOS desktop sample used v0.10.0. Static triage covers the main body and ordinary tables. Notes, text boxes, equations, plain author-date text and support for scientific claims still require human review.

@@ -2,7 +2,11 @@
 
 > 各版本技术实测数据均仅适用于对应版本及指定隔离样例；完整证据与限制边界见[验收记录](evaluation.md)。
 
-## 未发布
+## v0.13.0（2026-12-23）
+
+- 跨库重绑保留源号和目标号。`ready.json` 标明临时引文仍需刷新，原生刷新并核验通过后，`audit.json` 将准备状态存入 `preparation_stage`，把当前 `delivery_stage` 更新为 `FORMATTED_AND_AUDITED`，同时记录剩余临时引文数。
+- Windows 版 Word 16 与 EndNote 21 在隔离样例中完成首次写入、重开刷新、删引、重插和 Nature → APA 7th → Nature 切换。正文引文与文末书目数量均按预期呈 2 → 1 → 2 变化。此版本未复测 macOS 桌面应用。
+- Windows 缺少 CWYW 加载项注册时，体检会提示补齐组件。解压通用 ZIP 后可将报告写到技能目录旁，遇到其他进程已写入的同名文件时停止。新增包版本、锁文件、技能说明与体检版本一致性检查。
 
 - 修复 `citation_review.py` 漏检波浪号范围编号（`[22~25]`、`[22～25]`、`〜`、`∼`、`―`）的问题，并新增带物理量纲数值区间（如 `[2, 5] m/s`、`[15~25] °C`）低置信度单列（`low_confidence_candidates`）：降低优先级且保留人工确认入口，不自动删除；紧邻 `文献`/`参考文献`/`Ref.` 等明确引文提示词的标记仍保留在高优先级 `candidates` 中。
 - 优化 `quickstart.py` 与 `doctor.py`：在 `probe_capabilities()` 与环境自检中实际导入校验 `win32gui`、`win32file`、`win32api` 等 `pywin32` 原生模块；在 `report.html` / `report.md` / `report.json` 单列带量纲低置信度区间并补充半成品阶段提示（检测正文已是临时标记而文末仍保留旧 `ADDIN EN.REFLIST`，以及 `--base` 中跨库源记录号到目标库记录号的对应关系）。
