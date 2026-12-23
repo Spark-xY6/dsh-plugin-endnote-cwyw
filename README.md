@@ -4,6 +4,8 @@
 
 面向科研写作的 **Windows / macOS** 双端助手，打通 **EndNote 长期理库 → 本地 PDF 原页核验与插引文 → 合作者异库 Word 稿重绑与混排排雷** 全流程。所有修改均在隔离副本上执行，生成可继续在 Word 里增删、投稿一键切换期刊格式的**真活引文**（官方 EndNote CWYW 域），原论文、原库与源 PDF 全程保持零改动。
 
+![EndNote 文献库与 Word 真活引文助手效果总览](docs/images/hero-showcase.png)
+
 ## 核心功能
 
 - **长期理库与精准翻文献**：忘了 `.enl` 放在哪也能在指定目录有界找出；支持把本地 PDF 文件夹或 DOI / PMID / 题名名单去重入库（护住正在写论文里已引用的记录，绝不误删），按作者、年份或原文话术直接定位到 PDF 物理页码与正文卡片。
@@ -50,12 +52,6 @@ conda run -n base python -B -X utf8 skills/endnote-cwyw/scripts/quickstart.py --
 **环境与窗口只记一条：**
 - **30 秒体验、混排筛查、两稿对照与找库**：只需 **Python 3.10+ 标准库**，免装第三方依赖、无需启动 Word 或 EndNote。
 - **原生写库、插引文与换期刊样式**：需安装 Microsoft Word、EndNote Desktop（含官方 CWYW 加载项）与 [requirements.txt](requirements.txt) 依赖（Windows 另需 `pywin32`）；脚本自动操作前**先正常保存并关闭 EndNote**（遇到无法自动点击桌面时，助手也会改为清晰的[人工接续步骤](skills/endnote-cwyw/references/manual-handoff.md)）。
-
-## 实拍效果
-
-![真实 Word 只读重开与可编辑活引文导出效果](docs/images/native-v090.png)
-
-> 隔离副本经 EndNote 官方 CWYW 生成并由全新 Word 进程只读重开后导出验证：正文活引文可继续增删与一键切换样式，全文卡片与库记录身份一一对齐。更多不同版本的桌面与报告实拍见[验收记录](docs/evaluation.md)。
 
 ## 进阶指南与边界
 

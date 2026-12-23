@@ -4,6 +4,8 @@
 
 A cross-platform **Windows & macOS** assistant covering the full academic citation lifecycle: **long-term EndNote library maintenance, PDF page-verified CWYW insertion, collaborator cross-library rebinding, and mixed-citation screening**. Every change happens on isolated copies using the official EndNote Cite While You Write (CWYW) add-in so collaborators keep truly editable citations while source documents, libraries, and PDFs stay untouched.
 
+![EndNote Library & Editable Word CWYW Assistant Overview](docs/images/hero-showcase-en.png)
+
 ## What It Covers
 
 - **Long-term library maintenance & exact lookup**: Finds forgotten `.enl` libraries in bounded folders, deduplicates and imports PDFs or DOI / PMID / title lists on copies, protects cited record IDs, and links full-text cards back to exact physical PDF pages.
@@ -50,12 +52,6 @@ conda run -n base python -B -X utf8 skills/endnote-cwyw/scripts/quickstart.py --
 **Requirements & the One-Window Rule:**
 - **Demo, mixed-citation triage, draft diffing, & library discovery**: **Python 3.10+ stdlib only** — no Office apps or extra packages required.
 - **Native import & Word CWYW formatting**: Microsoft Word, EndNote Desktop (with official CWYW add-in), and [requirements.txt](requirements.txt) (plus `pywin32` on Windows). Save and close EndNote normally before native script runs; read-only triage automatically defers database reads (`DEFERRED_ENDNOTE_OPEN`) if EndNote is open.
-
-## Preview
-
-![Actual read-only Word reopen preview with verified editable CWYW citations](docs/images/native-v090.png)
-
-> Isolated copy formatted via official EndNote CWYW and verified after a fresh read-only Word reopen. Additional versioned desktop captures live in [Evaluation](docs/evaluation.md).
 
 ## Guides & Scope
 
