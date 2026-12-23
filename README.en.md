@@ -8,7 +8,7 @@ A cross-platform **Windows & macOS** assistant covering the full academic citati
 
 - **Long-term library maintenance & exact lookup**: Finds forgotten `.enl` libraries in bounded folders, deduplicates and imports PDFs or DOI / PMID / title lists on copies, protects cited record IDs, and links full-text cards back to exact physical PDF pages.
 - **Page-verified live Word citations**: Previews target sentences, physical PDF pages, and verbatim excerpts before writing refreshable EndNote fields via CWYW; converts static citation numbers and supports Nature, APA 7th, Annotated, and style switching on copies across Windows and macOS.
-- **Cross-library handoff & mixed-citation triage**: Rebinds collaborator manuscripts by DOI/PMID/title identity (never trusting matching record numbers across libraries), separates live CWYW fields from `{temporary}` markers, plain typed numbers like `[99]`, and missing internal PDFs while filtering common false positives (`95% CI [1, 2]`, `values[3]`).
+- **Cross-library handoff & mixed-citation triage**: Rebinds collaborator manuscripts by DOI/PMID/title identity (never trusting matching record numbers across libraries), separates live CWYW fields from `{temporary}` markers, plain typed numbers like `[99]` (including `[22~25]` / `[22～25]` tilde ranges), and missing internal PDFs while filtering common false positives (`95% CI [1, 2]`, `values[3]`) and listing unit-bearing intervals (such as `[2, 5] m/s`) separately as low-confidence confirmations without auto-deleting.
 - **Zero-setup 30s onboarding & copy-only safety**: Runs a 30-second synthetic trial and read-only `.docx` triage on **Python 3.10+ stdlib alone** (zero third-party packages or Office needed), producing an offline interactive HTML confirmation card (`report.html`) with one-click reply templates and SHA-256 `inputs_unchanged` verification. Native operations queue safely and fall back cleanly to [manual handoff](skills/endnote-cwyw/references/manual-handoff.md) when UI control is unavailable.
 
 ## Install in 3 Steps & Try in 30 Seconds
@@ -41,10 +41,21 @@ dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.12.0.tgz
 | Batch bibliographic import | “Add these DOIs / PMIDs / titles into the project library via deduplicated NBIB/RIS first, then attach available PDFs.” |
 | Resume existing project library | “Read the existing index, full-text cards, and protected documents first, then sync only what changed.” |
 
-Or run the zero-dependency 30-second demo directly from repo root:
+Or run post-install self-checks and mixed-draft triage directly from the repo root (or resolved `<skill-dir>`, without scanning drives; Windows / macOS, zero Word/EndNote needed for static checks):
 
 ```powershell
+# 1. DSH plugin check (if installed via DSH) & chat invocation names: /endnote-cwyw or /cite-from-pdfs
+dsh plugin --profile web list
+
+# 2. Zero-dependency 30s demo (writes offline report.html)
 conda run -n base python -B -X utf8 skills/endnote-cwyw/scripts/quickstart.py --demo --out-dir ../endnote-demo-out
+
+# 3. Direct mixed-draft check (offline HTML confirmation card or JSON review inventory)
+conda run -n base python -B -X utf8 skills/endnote-cwyw/scripts/quickstart.py --docx draft.docx --out-dir ../endnote-triage-out
+conda run -n base python -B -X utf8 skills/endnote-cwyw/scripts/audit_cwyw_docx.py --docx draft.docx --review-only --report ../review.json
+
+# 4. Windows/macOS native Word + EndNote + pywin32 (win32gui / win32file / win32api) readiness check
+conda run -n base python -B -X utf8 skills/cite-from-pdfs/scripts/doctor.py
 ```
 
 **Requirements & the One-Window Rule:**

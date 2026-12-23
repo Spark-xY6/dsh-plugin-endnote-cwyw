@@ -95,6 +95,8 @@ def write_json(path, value, *, replace=False):
             os.fsync(handle.fileno())
         if replace:
             os.replace(temporary, path)
+        elif os.name == "nt":
+            os.rename(temporary, path)
         else:
             # Same-directory hard-link publication is atomic and never overwrites.
             os.link(temporary, path)
@@ -307,8 +309,12 @@ def diagnose(state, documents=None):
     result = []
     records = state["library"]["records"]
     library_id = state["library"]["library_id"]
-    edges = {str(m["old_id"]): m for event in state.get("dedup_history", [])
-             if event.get("publication") == "published" for m in event["mappings"]}
+    edges = {
+        str(m["old_id"]): (m, event)
+        for event in state.get("dedup_history", [])
+        if event.get("publication") == "published"
+        for m in event["mappings"]
+    }
     for path, document in (documents if documents is not None else state["documents"]).items():
         for row in document["citations"]:
             old = str(row["original_id"])
@@ -319,17 +325,32 @@ def diagnose(state, documents=None):
                 if not equivalent(row, records[old]):
                     entry["status"] = "IDENTITY_MISMATCH"
             else:
-                visited, current = set(), old
+                visited, current, provenance = set(), old, []
                 valid_chain = True
                 while current in edges:
-                    if current in visited or not equivalent(row, edges[current]["old_record"]):
+                    mapping, event = edges[current]
+                    if current in visited or not equivalent(row, mapping["old_record"]):
                         valid_chain = False
                         break
                     visited.add(current)
-                    current = str(edges[current]["keeper_id"])
+                    provenance.append({
+                        "old_id": int(current),
+                        "keeper_id": int(mapping["keeper_id"]),
+                        "plan_sha256": event.get("plan_sha256", ""),
+                        "after_sha256": event.get("after_sha256", ""),
+                        "receipt_sha256": event.get("receipt_sha256", ""),
+                        "recorded_utc": event.get("recorded_utc", ""),
+                        "published_utc": event.get("published_utc", ""),
+                    })
+                    current = str(mapping["keeper_id"])
                 target = records.get(current)
                 if visited and valid_chain and target and target["trash_state"] == 0 and equivalent(row, target):
-                    entry.update(status="DEDUP_REPAIR_AVAILABLE", keeper_id=int(current), chain=sorted(map(int, visited)))
+                    entry.update(
+                        status="DEDUP_REPAIR_AVAILABLE",
+                        keeper_id=int(current),
+                        chain=sorted(map(int, visited)),
+                        dedup_provenance=provenance,
+                    )
                 else:
                     entry["status"] = "TRASHED" if old in records else "MISSING"
                     entry["candidate_ids"] = sorted(int(rid) for rid, rec in records.items()
@@ -926,8 +947,11 @@ def prepare_repair(config, docx, output):
     if any(row["status"] not in {"OK", "DEDUP_REPAIR_AVAILABLE"} for row in problems):
         raise ValueError("Unproven or foreign citation identity; review before repair")
     by_key = {(row["group"], row["record_id"]): row for row in problems}
+    with ZipFile(docx) as package:
+        has_reflist = bool(parse_fields(package.read("word/document.xml"))["reference_list_fields"])
     groups = read_citations(docx)
     resolved = {"library_id": state["library"]["library_id"], "by_pdf_id": {}}
+    repairs = []
     for i, group in enumerate(groups, 1):
         for row in group.records:
             finding = by_key[i, row["original_id"]]
@@ -936,7 +960,18 @@ def prepare_repair(config, docx, output):
             family, year = record["first_author_family"], record["year"]
             if not family or re.search(r"[{};#\r\n]", family) or not re.fullmatch(r"(?:18|19|20)\d{2}", year):
                 raise ValueError("Unsafe temporary citation metadata")
-            resolved["by_pdf_id"][row["pdf_id"]] = {"record_id": rid, "citation_token": f"{family}, {year} #{rid}"}
+            token = f"{family}, {year} #{rid}"
+            resolved["by_pdf_id"][row["pdf_id"]] = {"record_id": rid, "citation_token": token}
+            if finding["status"] == "DEDUP_REPAIR_AVAILABLE":
+                repairs.append({
+                    "group": i,
+                    "old_record_id": row["original_id"],
+                    "keeper_id": rid,
+                    "citation_token": token,
+                    "chain": finding.get("chain", []),
+                    "basis": "published_dedup_history",
+                    "dedup_provenance": finding.get("dedup_provenance", []),
+                })
     output.parent.mkdir(parents=True, exist_ok=True)
     if digest(docx) != document["sha256"]:
         raise ValueError("Input changed before repair")
@@ -945,6 +980,13 @@ def prepare_repair(config, docx, output):
         raise ValueError("Input changed during repair; candidate must not be used")
     return {"status": "PREPARED_TEMPORARY_CITATIONS" if changed else "NO_REPAIR_NEEDED",
             "output": str(output) if changed else None, "input_sha256": document["sha256"],
+            "delivery_stage": (
+                "PREPARED_TEMPORARY_CITATIONS_REQUIRES_NATIVE_REFRESH"
+                if changed
+                else "NO_REPAIR_NEEDED"
+            ),
+            "stale_reflist_retained": bool(changed and has_reflist),
+            "repairs": repairs,
             "required_next": "Official ENFormatBibliography on isolated candidate, identity/media audit and native reopen",
             "native": NATIVE}
 

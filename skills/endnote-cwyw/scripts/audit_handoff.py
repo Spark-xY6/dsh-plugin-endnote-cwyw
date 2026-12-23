@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 from pathlib import Path, PureWindowsPath
+import re
 import sqlite3
 import stat
 import sys
@@ -286,6 +287,33 @@ def audit_handoff(docx: Path, enl: Path, *, source_pdfs=None, require_cited_pdf=
                      for group, position in zip(groups, positions, strict=True) for row in group.records]
         cited = {row["record_id"] for row in citations}
         attachments = attachment_inventory(library, cited, source_pdfs or {})
+        identity_report = word["verification"]["reference_identity"]
+        identity_status = identity_report.get("status", "UNVERIFIED")
+        identity_matches = identity_report.get("matches", [])
+        identity_errors = identity_report.get("errors", [])
+        for check in attachments["source_pdf_checks"]:
+            rid = check["record_id"]
+            rid_errors = [err for err in identity_errors if re.match(rf"Field\s+\d+,\s*record\s+{rid}:", err)]
+            rid_matched = bool(
+                any(m["record_id"] == rid for m in identity_matches)
+                and not rid_errors
+            )
+            check["paper_identity_status"] = (
+                "PASS" if rid_matched else ("FAIL" if identity_status == "FAIL" else "UNVERIFIED")
+            )
+            if check["status"] == "FAIL":
+                has_present = any(
+                    row["record_id"] == rid and row["presence"] == "PRESENT"
+                    for row in attachments["links"]
+                )
+                if has_present and check["paper_identity_status"] == "PASS":
+                    check["mismatch_reason"] = "ATTACHMENT_BYTES_DIFFER_SAME_PAPER_IDENTITY"
+                elif not has_present:
+                    check["mismatch_reason"] = "MISSING_INTERNAL_PDF"
+                else:
+                    check["mismatch_reason"] = "PAPER_IDENTITY_OR_RECORD_MISMATCH"
+            else:
+                check["mismatch_reason"] = None
         required = {"document_structure_and_identity": word["status"] == "PASS",
                     "supplied_source_pdf_matches": all(row["status"] == "PASS" for row in attachments["source_pdf_checks"])}
         if require_cited_pdf:
@@ -363,6 +391,14 @@ def audit_handoff(docx: Path, enl: Path, *, source_pdfs=None, require_cited_pdf=
         changed_inputs = [path for path, sha in fingerprints.items() if digest(Path(path)) != sha]
         required["inputs_unchanged_during_audit"] = not changed_inputs
         warnings = citation_warnings + list(attachments["warnings"])
+        if any(
+            row.get("mismatch_reason") == "ATTACHMENT_BYTES_DIFFER_SAME_PAPER_IDENTITY"
+            for row in attachments["source_pdf_checks"]
+        ):
+            warnings.append(
+                "Supplied source PDF bytes differ from internal library PDF while paper bibliographic identity matches "
+                "(for example, an annotated or re-saved PDF copy rather than a different paper)"
+            )
         if any(row["presence"] != "PRESENT" for row in attachments["links"]):
             warnings.append("Some existing attachment links are unavailable; see per-link presence states")
         if attachments["orphan_pdf_files"]:

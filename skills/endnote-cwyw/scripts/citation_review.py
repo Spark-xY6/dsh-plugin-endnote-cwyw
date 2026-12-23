@@ -10,13 +10,49 @@ from xml.etree import ElementTree as ET
 
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-NUMBERS = r"[0-9０-９]+(?:\s*[,，、;；–—−-]\s*[0-9０-９]+)*"
+RANGE_SEPARATORS = ",，、;；–—―−~～〜∼-"
+NUMBERS = rf"[0-9０-９]+(?:\s*[{RANGE_SEPARATORS}]\s*[0-9０-９]+)*"
 BRACKETS = re.compile("|".join(
     re.escape(left) + r"\s*" + NUMBERS + r"\s*" + re.escape(right)
     for left, right in ("[]", "［］", "【】")
 ))
 RAISED = re.compile(NUMBERS)
-UNICODE_RAISED = re.compile(r"[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?:[,，–⁻-][⁰¹²³⁴⁵⁶⁷⁸⁹]+)*")
+UNICODE_RAISED = re.compile(r"[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?:[,，–⁻~～〜∼-][⁰¹²³⁴⁵⁶⁷⁸⁹]+)*")
+PAIR_INTERVAL_SEPARATORS = re.compile(r"[,，;；–—―−~～〜∼-]")
+CITATION_CUE = re.compile(
+    r"(?:参考文献|文献|引文|引自|参见|详见|\b(?:refs?|references?|cit(?:ed|ations?)?)\.?)\s*$",
+    re.I,
+)
+INTERVAL_CUE = re.compile(
+    r"(?:区间|范围|取值|跨度|幅度|风速|流速|速度|温度|湿度|浓度|深度|高度|长度|宽度|厚度|粒径|波长|频率|压力|压强|电压|电流|功率|质量|体积|时长|历时|"
+    r"\b(?:range[ds]?|interval|within|between|span(?:ning)?)\b)"
+    r"(?:\s*(?:为|在|是|约|达|处于|介于|of|is|was|were|from|[:：=]))*\s*$",
+    re.I,
+)
+_UNIT_TOKEN = (
+    r"(?:km|m|cm|mm|μm|µm|um|nm|pm|kg|g|mg|μg|µg|ug|ng|pg|mol|mmol|μmol|µmol|nmol|pmol|"
+    r"L|l|mL|ml|μL|µL|uL|dL|s|ms|μs|µs|ns|ps|min|hr|hrs|h|day|days|d|"
+    r"Hz|kHz|MHz|GHz|Pa|kPa|MPa|GPa|J|kJ|MJ|kcal|cal|W|kW|MW|mW|V|kV|mV|A|mA|μA|µA|Ω|kΩ|MΩ|N|kN|"
+    r"°C|°F|℃|℉|K|C|rad|deg|bp|kb|Mb|Gb|kDa|Da|U|IU|CFU|PFU|OD|rpm|cells?|copies|"
+    r"米|千米|公里|厘米|毫米|微米|纳米|秒|分钟|分|小时|时|天|日|克|千克|公斤|毫克|微克|纳克|升|毫升|微升|摩尔|毫摩尔|微摩尔)"
+    r"(?:[²³]|⁻¹|⁻²|⁻³|\^-?[123])?"
+)
+_DOT_UNIT_TERM = (
+    r"(?:km|m|cm|mm|μm|µm|um|nm|kg|g|mg|μg|µg|ug|ng|mol|mmol|μmol|µmol|L|l|mL|ml|s|min|h|J|kJ|kcal|W|V|A|K)"
+)
+# Unit matching is deliberately case-sensitive so symbols like m/s, MHz, kPa, and L stay distinct from prose words.
+TRAILING_UNIT_UNAMBIGUOUS = re.compile(
+    rf"(?:{_UNIT_TOKEN}(?:/{_UNIT_TOKEN})+(?![A-Za-z])"
+    rf"|{_DOT_UNIT_TERM}(?:[·⋅\s]+{_DOT_UNIT_TERM}(?:[²³]|⁻¹|⁻²|⁻³|\^-[123]))+(?![A-Za-z])"
+    rf"|(?:°C|°F)(?![A-Za-z])|(?:℃|℉|wt%|vol%|mol%|%|‰)"
+    rf"|(?:km|m|cm|mm|μm|µm|um|nm|s|L|l|K)(?:[²³]|⁻¹|⁻²|⁻³|\^-?[123])(?![A-Za-z])"
+    rf"|(?:pm|nm|μm|µm|um|mm|cm|km|pg|ng|μg|µg|ug|mg|kg|pmol|nmol|μmol|µmol|mmol|mol|"
+    rf"mL|ml|μL|µL|uL|dL|ps|ns|μs|µs|ms|min|hr|hrs|Hz|kHz|MHz|GHz|Pa|kPa|MPa|GPa|bar|atm|mmHg|"
+    rf"kJ|MJ|kcal|kW|MW|mV|kV|mA|μA|µA|Ω|kΩ|MΩ|eV|keV|MeV|mM|μM|µM|uM|nM|pM|dB|ppm|ppb|rpm|bp|kb|Mb|kDa|Da)(?![A-Za-z])"
+    rf"|(?:摄氏度|华氏度|开尔文|千米|公里|厘米|毫米|微米|纳米|千克|公斤|毫克|微克|毫升|微升|毫摩尔|微摩尔|摩尔|"
+    rf"赫兹|千赫|兆赫|吉赫|千帕|兆帕|帕斯卡|分贝|焦耳|千焦|千瓦|毫伏|毫安|平方米|立方米))"
+)
+TRAILING_UNIT_WITH_CUE = re.compile(r"(?:us|m|s|g|L|K|V|A|W|J|N|h|米|秒|克|升)(?![A-Za-z])")
 INTERVAL = re.compile(r"(?:\bCI|\bIQR|\b(?:confidence|credible) interval|置信区间|可信区间|四分位距)\s*[:：=]?\s*$", re.I)
 INDEX = re.compile(r"(?:\b(?:values?|arr(?:ay)?|matrix|data|list|vec(?:tor)?|idx)|\b[a-z]|_[a-z_0-9]+)$", re.I)
 POWER = re.compile(r"(?:[0-9０-９=+×^/−-]|\b(?:[a-z]|[nµμmck]?m|mol|kg|mg|ml|sec|min|hr|day|Ca|Fe|Na|CO))$", re.I)
@@ -127,6 +163,23 @@ def outside_text(body, raised):
                "".join(chunks), alignments, revisions)
 
 
+def trailing_unit(leading, trailing):
+    """Return a matched physical unit for a bracketed interval, or empty string."""
+    if CITATION_CUE.search(leading):
+        return ""
+    snippet = trailing.lstrip(" \t\u00a0")
+    if not snippet:
+        return ""
+    matched = TRAILING_UNIT_UNAMBIGUOUS.match(snippet)
+    if matched:
+        return matched.group(0)
+    if INTERVAL_CUE.search(leading):
+        matched = TRAILING_UNIT_WITH_CUE.match(snippet)
+        if matched:
+            return matched.group(0)
+    return ""
+
+
 def markers(text, alignments, temporary):
     """Mask known groups before scanning raised digits. Never expand ranges."""
     mask = list(text)
@@ -135,9 +188,15 @@ def markers(text, alignments, temporary):
             start, end = match.span()
             mask[start:end] = ["\0"] * (end - start)
             leading = text[max(0, start - 80):start]
-            if kind == "bracket" and (INTERVAL.search(leading) or INDEX.search(leading)):
-                continue
-            yield start, end, kind
+            if kind == "bracket":
+                if INTERVAL.search(leading) or INDEX.search(leading):
+                    continue
+                if PAIR_INTERVAL_SEPARATORS.search(text[start:end]):
+                    unit = trailing_unit(leading, text[end:end + 32])
+                    if unit:
+                        yield start, end, "dimensional_interval", unit
+                        continue
+            yield start, end, kind, ""
     styled = "".join(ch if alignments[i] else "\0" for i, ch in enumerate(mask))
     for kind, pattern, source in (("superscript", RAISED, styled),
                                   ("unicode_superscript", UNICODE_RAISED, "".join(mask))):
@@ -146,14 +205,14 @@ def markers(text, alignments, temporary):
             leading = text[max(0, start - 80):start].rstrip()
             if not leading or POWER.search(leading) or INTERVAL.search(leading):
                 continue
-            yield start, end, kind
+            yield start, end, kind, ""
 
 
 def review(members, fields, temporary, headings):
     body = ET.fromstring(members["word/document.xml"]).find(W + "body")
     if body is None or not fields.get("balanced_field_stack"):
         return {"status": "UNVERIFIED", "reason": "Missing Word body or unbalanced fields"}
-    locations, candidates, pending = {}, [], []
+    locations, candidates, pending, low_confidence = {}, [], [], []
     bibliography = False
     skipped = 0
     raised = style_lookup(members.get("word/styles.xml"))
@@ -168,13 +227,18 @@ def review(members, fields, temporary, headings):
                 skipped += 1
                 continue
             bibliography = False
-        for start, end, kind in sorted(markers(text, alignments, temporary)):
+        for start, end, kind, unit in sorted(markers(text, alignments, temporary)):
             row = {**location, "marker": text[start:end], "kind": kind,
                    "context": text[max(0, start - 36):min(len(text), end + 36)].replace("\0", "…"),
                    "tracked_insertion": any(revisions[start:end]),
                    "format_sources": sorted(set(alignments[start:end]) - {""})}
             if kind == "temporary":
                 pending.append(row)
+            elif kind == "dimensional_interval":
+                row["confidence"] = "low"
+                row["unit"] = unit
+                row["occurrence"] = len(low_confidence) + 1
+                low_confidence.append(row)
             else:
                 row["occurrence"] = len(candidates) + 1
                 candidates.append(row)
@@ -194,20 +258,25 @@ def review(members, fields, temporary, headings):
     temp_count = fields.get("temporary_citations_remaining", 0)
     needs_review = (candidates or pending or notes or temp_count or
                     any(not row["metadata_valid"] for row in live))
+    summary_zh = (f"EndNote 主引文域 {len(live)} 处，域外疑似编号 {len(candidates)} 处，"
+                  f"域外临时引文 {len(pending)} 处，脚注和尾注临时标记 {notes} 处。")
+    if low_confidence:
+        summary_zh += f"（另单列带量纲区间低置信度提示 {len(low_confidence)} 处）"
     return {
         "status": "REVIEW" if needs_review else "NO_CANDIDATES",
-        "summary_zh": (f"EndNote 主引文域 {len(live)} 处，域外疑似编号 {len(candidates)} 处，"
-                       f"域外临时引文 {len(pending)} 处，脚注和尾注临时标记 {notes} 处。"),
+        "summary_zh": summary_zh,
         "scope": "Visible main body and ordinary table cells. One-based XML paragraphs and physical cells.",
         "unverified": ["notes numbering", "headers/footers", "text boxes", "equations",
                        "author-date text", "claim support", "native refresh"],
         "guidance": {
             "candidates": "Confirm the paper or mark as ordinary text. Never use a display number as a record ID.",
+            "low_confidence_candidates": "Bracketed numeric intervals followed by physical units; verify they are measurements rather than citations.",
             "temporary": "Confirm the target library and refresh a copy using the official Word add-in.",
             "live": "Check embedded metadata against a frozen library before relying on a record number.",
         },
         "skipped_numbered_bibliography_rows": skipped, "notes_temporary": notes,
-        "live": live, "candidates": candidates, "temporary": pending,
+        "live": live, "candidates": candidates, "low_confidence_candidates": low_confidence,
+        "temporary": pending,
     }
 
 
@@ -241,4 +310,5 @@ def compare_reviews(before, after):
     return {"status": "REVIEW" if unpaired else "COMPARED",
             "scope": "Unique exact embedded groups only. No inferred rebindings.",
             "pairs": pairs, "unpaired": unpaired, "previous_candidates": before["candidates"],
+            "previous_low_confidence": before.get("low_confidence_candidates", []),
             "previous_temporary": before["temporary"]}

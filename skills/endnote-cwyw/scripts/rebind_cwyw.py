@@ -139,6 +139,38 @@ def read_citations(path):
     return document_citations(path)[0]
 
 
+def summarize_rebind(groups, resolved, *, has_reflist=False):
+    """Describe source-to-target record rebinding and intermediate temporary-citation state."""
+    rows = resolved["by_pdf_id"]
+    target_lib = resolved["library_id"]
+    mappings = []
+    for group_idx, group in enumerate(groups, 1):
+        for record in group.records:
+            row = rows[record["pdf_id"]]
+            mappings.append({
+                "group": group_idx,
+                "pdf_id": record["pdf_id"],
+                "source_library_ids": list(record["library_ids"]),
+                "source_record_id": record["original_id"],
+                "target_library_id": target_lib,
+                "target_record_id": row["record_id"],
+                "citation_token": row["citation_token"],
+                "title": record.get("title", ""),
+                "changed": record["library_ids"] != [target_lib] or record["original_id"] != row["record_id"],
+            })
+    rebound_any = any(item["changed"] for item in mappings)
+    return {
+        "rebound": rebound_any,
+        "delivery_stage": (
+            "PREPARED_TEMPORARY_CITATIONS_REQUIRES_NATIVE_REFRESH"
+            if rebound_any
+            else "NO_REBIND_NEEDED"
+        ),
+        "stale_reflist_retained_until_native_format": bool(rebound_any and has_reflist),
+        "mappings": mappings,
+    }
+
+
 def prepare_rebind(source, target, groups, resolved):
     rows = resolved["by_pdf_id"]
     mappings = [(record, rows[record["pdf_id"]]) for group in groups for record in group.records]

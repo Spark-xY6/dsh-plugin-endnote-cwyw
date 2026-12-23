@@ -527,6 +527,46 @@ class CitationTests(unittest.TestCase):
         self.assertIn("Yeast Heat Shock Proteins", item_ax["title"])
         self.assertEqual(item_ax["first_author_family"], "Doe")
 
+    def test_format_ris_entry_doctor_imports_and_rebind_summary(self):
+        import doctor
+        sys.path.insert(0, str(SKILLS / "endnote-cwyw" / "scripts"))
+        from rebind_cwyw import CitationGroup, summarize_rebind
+        from sync_to_endnote import format_ris_entry
+
+        ris = format_ris_entry({
+            "title": "Coastal shade and measured pavement temperatures",
+            "authors": [{"family": "Test", "given": "Riley"}],
+            "journal": "Synthetic Field Reports",
+            "year": "2024",
+            "volume": "3",
+            "issue": "2",
+            "pages": "11–19",
+            "doi": "10.5555/q24-temp",
+            "pmid": "10000000",
+        })
+        self.assertIn("SP  - 11\r\nEP  - 19\r\n", ris)
+        self.assertIn("AN  - PMID: 10000000\r\n", ris)
+        self.assertIn("UR  - https://pubmed.ncbi.nlm.nih.gov/10000000/\r\n", ris)
+
+        self.assertIn("win32file", doctor.REQUIRED_IMPORTS)
+        self.assertIn("win32api", doctor.REQUIRED_IMPORTS)
+
+        groups = [CitationGroup(
+            runs=[],
+            records=[{"pdf_id": "existing:1:1", "library_ids": ["source-X"], "original_id": 17, "title": "Demo"}],
+            has_overrides=False,
+        )]
+        summary = summarize_rebind(
+            groups,
+            {"library_id": "target-Y", "by_pdf_id": {"existing:1:1": {"record_id": 827, "citation_token": "Example, 2024 #827"}}},
+            has_reflist=True,
+        )
+        self.assertTrue(summary["rebound"])
+        self.assertEqual(summary["delivery_stage"], "PREPARED_TEMPORARY_CITATIONS_REQUIRES_NATIVE_REFRESH")
+        self.assertTrue(summary["stale_reflist_retained_until_native_format"])
+        self.assertEqual(summary["mappings"][0]["source_record_id"], 17)
+        self.assertEqual(summary["mappings"][0]["target_record_id"], 827)
+
 
 if __name__ == "__main__":
     unittest.main()

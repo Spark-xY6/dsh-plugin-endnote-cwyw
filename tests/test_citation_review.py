@@ -176,3 +176,52 @@ class CitationReviewTests(unittest.TestCase):
                           "[1] Example.</w:t></w:r></w:p><w:p><w:r><w:t>[2] Example."))
         self.assertEqual(data["candidates"], [])
         self.assertEqual(data["status"], "NO_CANDIDATES")
+
+    def test_tilde_ranges_table_and_dimensional_interval_separation(self):
+        # Empty original body so XML paragraph numbers start cleanly at 1..12.
+        prefix = (
+            paragraph("参见文献[22–25]。")
+            + paragraph("参见文献[22~25]。")
+            + paragraph("参见文献[22～25]。")
+            + paragraph("参见文献[22—25]。")
+            + paragraph("参见文献[22、25]。")
+            + paragraph("参见文献[22，25]。")
+            + paragraph("参见文献【22】。")
+            + paragraph("风速区间为 [2, 5] m/s。")
+            + paragraph("数组 x[8]。")
+            + paragraph("温度单位为 °C。")
+            + paragraph("参见文献[99]。")
+            + "<w:tbl><w:tr><w:tc>" + paragraph("表格引文[42]。") + "</w:tc></w:tr></w:tbl>"
+        )
+        data = self.draft(prefix, transform=lambda doc: doc[:doc.index("<w:p>")] + doc[doc.index("</w:body>"):])
+        self.assertEqual(
+            [r["marker"] for r in data["candidates"]],
+            ["[22–25]", "[22~25]", "[22～25]", "[22—25]", "[22、25]", "[22，25]", "【22】", "[99]", "[42]"],
+        )
+        table_row = data["candidates"][-1]
+        self.assertEqual((table_row["paragraph"], table_row["table"], table_row["row"], table_row["cell"]), (12, 1, 1, 1))
+        self.assertEqual(len(data["low_confidence_candidates"]), 1)
+        unit_row = data["low_confidence_candidates"][0]
+        self.assertEqual(
+            (unit_row["paragraph"], unit_row["marker"], unit_row["kind"], unit_row["confidence"], unit_row["unit"]),
+            (8, "[2, 5]", "dimensional_interval", "low", "m/s"),
+        )
+        self.assertIn("低置信度提示 1 处", data["summary_zh"])
+
+    def test_clean_cwyw_with_unit_intervals_stays_no_candidates_and_respects_cues(self):
+        clean_prefix = (
+            paragraph("风速区间为 [2, 5] m/s，温度在 [15~25] °C，浓度范围 [10, 20] mg/L，长度范围为 [2, 5] m。")
+        )
+        clean = self.draft(clean_prefix)
+        self.assertEqual(clean["status"], "NO_CANDIDATES")
+        self.assertEqual(clean["candidates"], [])
+        self.assertEqual(
+            [(r["marker"], r["unit"]) for r in clean["low_confidence_candidates"]],
+            [("[2, 5]", "m/s"), ("[15~25]", "°C"), ("[10, 20]", "mg/L"), ("[2, 5]", "m")],
+        )
+        self.assertEqual(self.cli("--review-only")[0], 0)
+
+        cue_prefix = paragraph("文献[2, 5] m/s。See [2, 5] and/or [7]。See [2, 5] a decrease and [12] min.")
+        cued = self.draft(cue_prefix)
+        self.assertEqual([r["marker"] for r in cued["candidates"]], ["[2, 5]", "[2, 5]", "[7]", "[2, 5]", "[12]"])
+        self.assertEqual(cued["low_confidence_candidates"], [])

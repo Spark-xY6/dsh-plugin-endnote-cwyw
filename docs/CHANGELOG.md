@@ -4,6 +4,9 @@
 
 ## 未发布
 
+- 修复 `citation_review.py` 漏检波浪号范围编号（`[22~25]`、`[22～25]`、`〜`、`∼`、`―`）的问题，并新增带物理量纲数值区间（如 `[2, 5] m/s`、`[15~25] °C`）低置信度单列（`low_confidence_candidates`）：降低优先级且保留人工确认入口，不自动删除；紧邻 `文献`/`参考文献`/`Ref.` 等明确引文提示词的标记仍保留在高优先级 `candidates` 中。
+- 优化 `quickstart.py` 与 `doctor.py`：在 `probe_capabilities()` 与环境自检中实际导入校验 `win32gui`、`win32file`、`win32api` 等 `pywin32` 原生模块；在 `report.html` / `report.md` / `report.json` 单列带量纲低置信度区间并补充半成品阶段提示（检测正文已是临时标记而文末仍保留旧 `ADDIN EN.REFLIST`，以及 `--base` 中跨库源记录号到目标库记录号的对应关系）。
+- 优化 `audit_handoff.py`、`rebind_cwyw.py`、`library_registry.py` 与 `sync_to_endnote.py`：区分“附件字节不同但论文身份一致”与“论文身份不符”；在 `ready.json`、`audit.json` 与 `prepare-repair` 回执中显式保留源/保留号映射、去重历史来源（`dedup_provenance`）与半成品阶段标记；在 Windows 受限环境下 `library_registry.write_json` 改用 `os.rename` 避免硬链接权限失败；对齐 `format_ris_entry` 的 `PMID`（`AN`/`UR`）与 en-dash 页码拆分；补充安装后自检与混排直达命令。
 - 修复 PDF 署名中的单位编号、通讯作者及现地址符号可能导致第一作者被略过的问题。保留作者次序，遇到无法可靠解析的混合署名时暂停该项导入。
 - 重新索引会刷新旧版作者解析缓存并保留 PDF 编号。索引单列待复核条目，新增候选不再包含冲突项。最终新增文献数以导入预演为准。
 

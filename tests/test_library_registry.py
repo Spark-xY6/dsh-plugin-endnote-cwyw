@@ -3,6 +3,7 @@ from contextlib import closing, redirect_stdout, redirect_stderr
 import copy
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -518,9 +519,25 @@ class RegistryTests(unittest.TestCase):
         output = self.root / "repair.docx"
         result = registry.prepare_repair(self.config, old_doc, output)
         self.assertEqual(result["status"], "PREPARED_TEMPORARY_CITATIONS")
+        self.assertEqual(result["delivery_stage"], "PREPARED_TEMPORARY_CITATIONS_REQUIRES_NATIVE_REFRESH")
+        self.assertTrue(result["stale_reflist_retained"])
+        self.assertEqual(len(result["repairs"]), 1)
+        self.assertEqual(result["repairs"][0]["old_record_id"], 1)
+        self.assertEqual(result["repairs"][0]["keeper_id"], 3)
+        self.assertEqual(result["repairs"][0]["basis"], "published_dedup_history")
+        self.assertEqual(len(result["repairs"][0]["dedup_provenance"]), 1)
         self.assertEqual(registry.digest(old_doc), original_sha)
         with ZipFile(output) as package:
             self.assertIn(b"#3}", package.read("word/document.xml"))
+
+    @unittest.skipUnless(os.name == "nt", "Windows no-hardlink atomic rename")
+    def test_write_json_succeeds_without_hardlink_on_windows(self):
+        target = self.root / "restricted.json"
+        with patch.object(registry.os, "link", side_effect=PermissionError("hardlink denied")):
+            registry.write_json(target, {"ok": True})
+        self.assertEqual(json.loads(target.read_text(encoding="utf-8")), {"ok": True})
+        with self.assertRaises(FileExistsError):
+            registry.write_json(target, {"ok": False})
 
 
 class PdfPersistenceTests(unittest.TestCase):

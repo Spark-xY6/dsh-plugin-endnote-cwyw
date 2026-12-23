@@ -118,6 +118,10 @@ class HandoffTests(unittest.TestCase):
         result = handoff.audit_handoff(self.docx, self.enl, source_pdfs={1: [self.source]})
         self.assertEqual(result["status"], "FAIL")
         self.assertEqual(result["source_pdf_verification"], "FAIL")
+        pdf_check = result["attachments"]["source_pdf_checks"][0]
+        self.assertEqual(pdf_check["paper_identity_status"], "PASS")
+        self.assertEqual(pdf_check["mismatch_reason"], "ATTACHMENT_BYTES_DIFFER_SAME_PAPER_IDENTITY")
+        self.assertTrue(any("bibliographic identity matches" in w for w in result["warnings"]))
 
     def test_existing_missing_uncited_pdf_needs_review_not_universal_failure(self):
         with closing(sqlite3.connect(handoff.sdb_path_for_enl(self.enl))) as connection, connection:

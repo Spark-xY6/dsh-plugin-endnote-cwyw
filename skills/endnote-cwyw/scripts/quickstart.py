@@ -13,6 +13,7 @@ from ctypes import wintypes
 from datetime import datetime, timezone
 import hashlib
 import html
+import importlib
 import importlib.util
 import json
 import os
@@ -260,13 +261,24 @@ def _reg_app_present(subkeys: list[str], *, require_exe_file: bool = True) -> bo
     return False
 
 
+def _pywin32_imports_ok() -> bool:
+    if sys.platform != "win32":
+        return False
+    for mod in ("win32com.client", "win32gui", "win32file", "win32process", "win32api"):
+        try:
+            importlib.import_module(mod)
+        except (ImportError, OSError):
+            return False
+    return True
+
+
 def probe_capabilities() -> dict[str, object]:
     modules = {
         "lxml": bool(importlib.util.find_spec("lxml")),
         "pymupdf": bool(importlib.util.find_spec("pymupdf") or importlib.util.find_spec("fitz")),
         "python_docx": bool(importlib.util.find_spec("docx")),
         "httpx": bool(importlib.util.find_spec("httpx")),
-        "pywin32": bool(importlib.util.find_spec("win32com.client")) if sys.platform == "win32" else None,
+        "pywin32": _pywin32_imports_ok() if sys.platform == "win32" else None,
     }
     if sys.platform == "win32":
         word_ok = _reg_app_present([
@@ -708,11 +720,41 @@ def _collect_structure_actions(docx_audit: dict, has_base: bool) -> tuple[list[d
     return actions, structure_failed
 
 
+TEMPORARY_TOKEN_RE = re.compile(r"([^{};#\r\n]+?),\s*((?:18|19|20)\d{2}[a-z]?)\s*#(\d+)")
+
+
+def _match_temp_rebind_sources(marker: str, paragraph: int, unpaired_records: list[dict]) -> list[dict]:
+    """Pair temporary markers with unique removed live records from --base without guessing."""
+    if not unpaired_records:
+        return []
+    matches: list[dict] = []
+    for raw_author, raw_year, raw_target in TEMPORARY_TOKEN_RE.findall(marker):
+        author_key = raw_author.strip().casefold()
+        year_key = raw_year.strip().casefold()
+        same_para = [
+            rec for rec in unpaired_records
+            if rec["paragraph"] == paragraph and rec["author_key"] == author_key and rec["year_key"] == year_key
+        ]
+        pool = same_para if len(same_para) == 1 else [
+            rec for rec in unpaired_records
+            if rec["author_key"] == author_key and rec["year_key"] == year_key
+        ]
+        if len(pool) == 1:
+            rec = pool[0]
+            matches.append({
+                "source_record_id": rec["original_id"],
+                "target_record_id": int(raw_target),
+                "previous_display": rec["display"],
+                "title": rec["title"],
+            })
+    return matches
+
+
 def _build_triage_rows(
     docx_audit: dict,
     library_check: dict | None,
     has_base: bool,
-) -> tuple[list[dict], list[dict], bool]:
+) -> tuple[list[dict], list[dict], list[dict], bool]:
     actions, structure_failed = _collect_structure_actions(docx_audit, has_base)
     inventory = docx_audit["verification"]["citation_review"]
     if inventory.get("status") == "UNVERIFIED":
@@ -728,7 +770,7 @@ def _build_triage_rows(
                 "reason_zh": "原稿或对比旧稿存在结构或编码异常，先用 Word 检查另存新副本后再继续。",
                 "reply_templates_zh": ["请保留原稿不动，解释为什么本次无法安全完成引文解析。"],
             })
-        return [], actions, True
+        return [], actions, [], True
 
     comp = inventory.get("comparison") or {}
     paired_before_by_after: dict[int, dict] = {
@@ -893,23 +935,57 @@ def _build_triage_rows(
             ],
         })
 
+    unpaired_records = [
+        {
+            "paragraph": b.get("paragraph"),
+            "display": b.get("display", "—"),
+            "original_id": r.get("original_id"),
+            "author_key": str(r.get("first_author_family") or "").strip().casefold(),
+            "year_key": str(r.get("year") or "").strip().casefold(),
+            "title": str(r.get("title") or ""),
+        }
+        for unp in comp.get("unpaired", [])
+        if not unp.get("after_field_indexes")
+        for b in unp.get("before", [])
+        for r in b.get("records", [])
+        if r.get("first_author_family") and r.get("year") and r.get("original_id")
+    ]
+
     for idx, temp in enumerate(inventory.get("temporary", []), 1):
         loc = _location_zh(temp)
         marker = temp["marker"]
+        rebind_matches = _match_temp_rebind_sources(marker, temp["paragraph"], unpaired_records)
+        if rebind_matches:
+            mapping_desc = "、".join(
+                f"源 #{m['source_record_id']} → 目标 #{m['target_record_id']}"
+                for m in rebind_matches
+            )
+            titles = "；".join(m["title"] for m in rebind_matches if m["title"])
+            prev_disp = " / ".join(dict.fromkeys(m["previous_display"] for m in rebind_matches if m["previous_display"])) or "—"
+            paper_sum = f"{mapping_desc}" + (f"（{titles}）" if titles else "")
+            next_step = "半成品阶段：正文已转临时标记，尚需在副本通过 Word + EndNote 原生刷新以同步文末参考文献表"
+            title_zh = f"未格式化临时引文 {marker}（{mapping_desc}，尚需原生刷新）"
+            reason_zh = "已对照旧稿识别源库记录到目标库记录的迁移映射，但当前仍为花括号临时标记；需在副本上通过 Word + EndNote CWYW 原生刷新才能生成真活引文并更新文末参考文献表。"
+        else:
+            prev_disp = "—"
+            paper_sum = "待对应库执行 EndNote 官方格式化"
+            next_step = "确认所属文献库后，在副本里调用 EndNote CWYW 刷成活引文"
+            title_zh = f"未格式化临时引文 {marker}"
+            reason_zh = "花括号临时标记需先确认对应的 .enl 文献库，再在副本上通过 Word + EndNote CWYW 格式化成真活引文。"
         rows.append({
             "kind": "temporary",
             "kind_zh": "未格式化临时标记",
             "paragraph": temp["paragraph"],
             "location_zh": loc,
             "display": marker,
-            "previous_display": "—",
-            "display_changed": False,
+            "previous_display": prev_disp,
+            "display_changed": bool(rebind_matches),
             "record_ids": [],
-            "paper_summary": "待对应库执行 EndNote 官方格式化",
+            "paper_summary": paper_sum,
             "attachment_summary": "—",
             "status": "REVIEW",
             "status_zh": "待用官方插件格式化",
-            "next_step_zh": "确认所属文献库后，在副本里调用 EndNote CWYW 刷成活引文",
+            "next_step_zh": next_step,
             "context": temp["context"],
         })
         actions.append({
@@ -917,12 +993,50 @@ def _build_triage_rows(
             "category": "temporary_citation",
             "severity": "review",
             "severity_zh": "待格式化",
-            "title_zh": f"未格式化临时引文 {marker}",
+            "title_zh": title_zh,
             "location_zh": loc,
             "context": temp["context"],
-            "reason_zh": "花括号临时标记需先确认对应的 .enl 文献库，再在副本上通过 Word + EndNote CWYW 格式化成真活引文。",
+            "reason_zh": reason_zh,
             "reply_templates_zh": [
                 f"请用已选定的 .enl 文献库在独立副本里格式化 {loc} 的临时引文 {marker}，再核对身份。",
+            ],
+        })
+
+    low_confidence_items: list[dict] = []
+    for idx, item in enumerate(inventory.get("low_confidence_candidates", []), 1):
+        loc = _location_zh(item)
+        marker = item["marker"]
+        unit = item.get("unit") or ""
+        unit_suffix = f"（单位：{unit}）" if unit else ""
+        rows.append({
+            "kind": "dimensional_interval",
+            "kind_zh": "带量纲区间（低置信度）",
+            "paragraph": item["paragraph"],
+            "location_zh": loc,
+            "display": marker,
+            "previous_display": "—",
+            "display_changed": False,
+            "record_ids": [],
+            "paper_summary": f"数值区间/物理量{unit_suffix}（低置信度，非默认疑似引文）",
+            "attachment_summary": "—",
+            "status": "LOW_CONFIDENCE",
+            "status_zh": f"低置信度 · 量纲区间（{unit or '物理单位'}）",
+            "next_step_zh": "确认为普通数值区间则保持原样；若实际为文献引用再指定论文转活引文",
+            "context": item["context"],
+        })
+        low_confidence_items.append({
+            "id": f"LOW-UNIT-{idx}",
+            "category": "dimensional_interval",
+            "severity": "low",
+            "severity_zh": "低置信度提醒",
+            "unit": unit,
+            "title_zh": f"带量纲数值区间 {marker} {unit}".strip(),
+            "location_zh": loc,
+            "context": item["context"],
+            "reason_zh": f"括号数值后紧随物理单位 {unit or '量纲'}，通常为测量区间而非参考文献；已单列于低置信度区供人工确认，不自动删除或改写。",
+            "reply_templates_zh": [
+                f"{loc} 的 {marker} 是量纲数值区间，请保持原样。",
+                f"{loc} 的 {marker} 实际是文献引用《请填写论文标题或 DOI》，请帮我在副本里转为 EndNote 引文。",
             ],
         })
 
@@ -930,6 +1044,20 @@ def _build_triage_rows(
     checks = docx_audit.get("checks", {})
     main_count = int(fields.get("main_citation_fields", 0))
     notes_temp = int(fields.get("notes_temporary_citations_remaining", 0))
+    temp_total = len(inventory.get("temporary", []))
+    reflist_total = int(fields.get("reference_list_fields", 0))
+    if not structure_failed and temp_total > 0 and reflist_total > 0:
+        actions.append({
+            "id": "ACT-STAGE-STALE-REFLIST",
+            "category": "intermediate_rebind_stage",
+            "severity": "review",
+            "severity_zh": "半成品阶段 · 尚需原生刷新",
+            "title_zh": "正文已是临时标记，文末仍保留迁移/修复前的旧参考文献表（尚需原生刷新）",
+            "location_zh": "正文临时标记与文末 ADDIN EN.REFLIST",
+            "context": f"域外临时引文 {temp_total} 处，文末残留 ADDIN EN.REFLIST {reflist_total} 个",
+            "reason_zh": "prepare_rebind / prepare-repair 只将正文 EN.CITE 改写为 {Author, Year #目标号} 临时标记，文末参考文献表不会同步更新；切勿直接交付当前半成品，请在副本上通过 Word + EndNote CWYW 执行官方刷新（ENFormatBibliography / Update Citations and Bibliography）。",
+            "reply_templates_zh": ["请用目标 .enl 文献库在独立副本里完成 EndNote 原生刷新，同步更新正文活引文与文末参考文献表后再核验。"],
+        })
     if notes_temp:
         actions.append({
             "id": "ACT-NOTES-TEMP",
@@ -1001,7 +1129,7 @@ def _build_triage_rows(
         })
 
     rows.sort(key=lambda r: (r["paragraph"], 0 if r["kind"] == "live" else 1))
-    return rows, actions, structure_failed
+    return rows, actions, low_confidence_items, structure_failed
 
 
 def _choose_window_rule(mode: str, library_check: dict | None, discovered: dict | None) -> str:
@@ -1028,6 +1156,7 @@ def _build_headline(
     library_check: dict | None,
     discovered: dict | None,
     *,
+    low_conf_count: int = 0,
     inputs_unchanged: bool = True,
 ) -> str:
     if not inputs_unchanged:
@@ -1042,6 +1171,8 @@ def _build_headline(
         parts.append(f"{typed_count} 处疑似手打编号待确认")
     if temp_count:
         parts.append(f"{temp_count} 处未格式化临时标记")
+    if low_conf_count:
+        parts.append(f"{low_conf_count} 处带量纲区间已单列低置信度提示")
     if library_check:
         state = library_check.get("state")
         if state == "DEFERRED_ENDNOTE_OPEN":
@@ -1151,6 +1282,19 @@ def _render_markdown(report: dict) -> str:
                 lines.append(f"- **可直接回复 AI**：`{_md_cell(tpl)}`")
             lines.append("")
 
+    if report.get("low_confidence_items"):
+        lines.extend([
+            "### 低置信度提示：带量纲数值区间（已降低优先级，未自动删除）",
+            "",
+        ])
+        for idx, item in enumerate(report["low_confidence_items"], 1):
+            lines.append(f"{idx}. **{item['title_zh']}**（{item['location_zh']}）")
+            lines.append(f"   - 原文：`{_md_cell(item['context'])}`")
+            lines.append(f"   - 说明：{item['reason_zh']}")
+            for tpl in item.get("reply_templates_zh", []):
+                lines.append(f"   - 可回复 AI：`{_md_cell(tpl)}`")
+        lines.append("")
+
     lines.extend([
         "## 四、逐处引文与编号对照表",
         "",
@@ -1177,8 +1321,8 @@ def _render_markdown(report: dict) -> str:
         lines.append(f"| `{_md_cell(path_str)}` | `{digest}` |")
     lines.extend([
         "",
-        "- **已检查**：Word 主文档正文与普通表格内的 EndNote 活引文域（`ADDIN EN.CITE`）、未格式化花括号临时引文、常见域外数字标记（含全角括号与样式继承上标），以及（如提供闭库 `.enl`）目标库文献身份与 `.Data/PDF` 附件存在性。",
-        "- **故意忽略的常见误伤**：`95% CI [1, 2]` 等统计区间、`values[3]` 等数组下标、指数、页码域与修订删除线内容（仍建议人工一眼复核）。",
+        "- **已检查**：Word 主文档正文与普通表格内的 EndNote 活引文域（`ADDIN EN.CITE`）、未格式化花括号临时引文、常见域外数字标记（含半角/全角波浪号范围、全角括号与样式继承上标），以及（如提供闭库 `.enl`）目标库文献身份与 `.Data/PDF` 附件存在性。",
+        "- **故意忽略或降级提示**：`95% CI [1, 2]` 等统计区间、`values[3]` 等数组下标、指数、页码域与修订删除线内容默认忽略；`[2, 5] m/s` 等带物理量纲区间单列低置信度提示并保留人工确认入口（仍建议人工一眼复核）。",
         "- **未检查范围**：脚注/尾注仅扫描花括号临时标记；文本框、公式、页眉页脚、作者—年份纯文本引文、论文是否真的支持那句话的科学依据，以及 Word 原生刷新/分页/视觉效果本次均未执行（标为未验证）。",
         "",
     ])
@@ -1267,14 +1411,45 @@ def _render_html(report: dict) -> str:
     if not action_cards:
         action_cards.append('<p class="empty-ok">当前检查范围内没有需要你额外确认的项目。</p>')
 
+    low_conf_section = ""
+    low_conf_items = report.get("low_confidence_items") or []
+    if low_conf_items:
+        low_cards = []
+        for idx, item in enumerate(low_conf_items, 1):
+            btns = []
+            for bidx, tpl in enumerate(item.get("reply_templates_zh", [])):
+                label = "复制回复给 AI" if len(item.get("reply_templates_zh", [])) == 1 else f"选项 {bidx + 1} · 复制回复"
+                btns.append(
+                    f'<div class="reply-row"><code class="reply-preview">{esc(tpl)}</code>'
+                    f'<button type="button" class="copy-btn" data-copy="{esc(tpl)}">{esc(label)}</button></div>'
+                )
+            low_cards.append(
+                f'<article class="action-item" data-severity="low">'
+                f'<div class="action-head"><span class="pill pill-info">{esc(item["severity_zh"])}</span>'
+                f'<span class="loc-tag">{esc(item["location_zh"])}</span></div>'
+                f'<h3>{idx}. {esc(item["title_zh"])}</h3>'
+                f'<p class="ctx"><strong>原文定位/详情：</strong>{esc(item["context"])}</p>'
+                f'<p class="reason">{esc(item["reason_zh"])}</p>'
+                f'<div class="replies">{"".join(btns)}</div></article>'
+            )
+        low_conf_section = (
+            '<section class="card">'
+            '<h2>低置信度提示 · 带量纲数值区间（已降低优先级，未自动删除）</h2>'
+            f'{"".join(low_cards)}</section>'
+        )
+
     row_html = []
     for r in report["citation_rows"]:
         filter_tags = [r["kind"]]
-        if r["status"] != "PASS":
+        if r["status"] not in ("PASS", "LOW_CONFIDENCE"):
             filter_tags.append("attention")
         if r["display_changed"]:
             filter_tags.append("changed")
-        row_pill = "pill-pass" if r["status"] == "PASS" else ("pill-fail" if r["status"] == "FAIL" else "pill-review")
+        row_pill = (
+            "pill-pass" if r["status"] == "PASS"
+            else ("pill-fail" if r["status"] == "FAIL"
+                  else ("pill-info" if r["status"] == "LOW_CONFIDENCE" else "pill-review"))
+        )
         rids = ", ".join(f"#{x}" for x in r["record_ids"]) if r["record_ids"] else "—"
         search_blob = " ".join([
             r["location_zh"], r["display"], r["previous_display"], r["kind_zh"],
@@ -1346,7 +1521,7 @@ h1 {{ margin: 6px 0 10px; font-size: clamp(20px, 3vw, 26px); line-height: 1.3; f
   padding: 12px 14px; margin-bottom: 14px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }}
 .integrity-fail {{ background: var(--fail-bg); border: 1px solid #fecaca; color: var(--fail-ink); border-radius: 10px;
   padding: 12px 14px; margin-bottom: 14px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }}
-.kpi-grid {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }}
+.kpi-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }}
 .kpi {{ background: #f8f6f2; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }}
 .kpi .num {{ font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }}
 .kpi .lbl {{ font-size: 12px; color: var(--muted); margin-top: 2px; }}
@@ -1419,6 +1594,7 @@ th {{ background: #f5f2ec; font-weight: 700; font-size: 12.5px; color: #334155; 
       <div class="kpi"><div class="num">{counts['live_fields']}</div><div class="lbl">EndNote 真活引文</div></div>
       <div class="kpi"><div class="num">{counts['typed_candidates']}</div><div class="lbl">疑似手打编号</div></div>
       <div class="kpi"><div class="num">{counts['temporary_markers']}</div><div class="lbl">未格式化临时标记</div></div>
+      <div class="kpi"><div class="num">{counts.get('low_confidence_intervals', 0)}</div><div class="lbl">带量纲区间（低置信度）</div></div>
       <div class="kpi"><div class="num">{counts['action_items']}</div><div class="lbl">待你确认项</div></div>
     </div>
     <div class="window-rule"><strong>现在只需记住这一条：</strong>{esc(report['window_rule_zh'])}</div>
@@ -1431,6 +1607,8 @@ th {{ background: #f5f2ec; font-weight: 700; font-size: 12.5px; color: #334155; 
     {"".join(action_cards)}
   </section>
 
+  {low_conf_section}
+
   <section class="card">
     <div class="toolbar">
       <h2 style="margin:0;">逐处引文与编号明细</h2>
@@ -1442,6 +1620,7 @@ th {{ background: #f5f2ec; font-weight: 700; font-size: 12.5px; color: #334155; 
       <button type="button" class="filter-btn" data-filter="live">真活引文</button>
       <button type="button" class="filter-btn" data-filter="typed_candidate">疑似手打编号</button>
       <button type="button" class="filter-btn" data-filter="temporary">临时标记</button>
+      <button type="button" class="filter-btn" data-filter="dimensional_interval">带量纲区间</button>
       <button type="button" class="filter-btn" data-filter="changed">前后有变化</button>
     </div>
     <div class="table-wrap">
@@ -1464,7 +1643,7 @@ th {{ background: #f5f2ec; font-weight: 700; font-size: 12.5px; color: #334155; 
         <strong>本次未自动检查（需人工留神）</strong>
         <ul>
           <li>脚注/尾注仅检查临时标记；文本框、公式、页眉页脚与作者—年份纯文本引文需另查。</li>
-          <li>已过滤常见 <code>95% CI [1, 2]</code>、<code>values[3]</code>、指数与页码域，仍可能存在漏报或误报。</li>
+          <li>已过滤常见 <code>95% CI [1, 2]</code>、<code>values[3]</code>、指数与页码域；<code>[2, 5] m/s</code> 等带量纲区间单列低置信度提示（未自动删除），仍建议人工一眼复核。</li>
           <li>本页为静态只读体检，不代表已执行 Word 刷新、分页或论文科学支撑核验。</li>
         </ul>
       </div>
@@ -1651,7 +1830,9 @@ def run_quickstart(
         docx_audit = audit_cwyw(docx_path, base=base_path)
         discovered = _discover_candidates(docx_path, search_roots or [], auto_discover=auto_discover)
 
-    rows, actions, structure_failed = _build_triage_rows(docx_audit, library_check, base_path is not None)
+    rows, actions, low_confidence_items, structure_failed = _build_triage_rows(
+        docx_audit, library_check, base_path is not None
+    )
 
     if library_check and library_check.get("state") == "DEFERRED_ENDNOTE_OPEN":
         actions.insert(0, {
@@ -1750,7 +1931,8 @@ def run_quickstart(
     window_rule_zh = _choose_window_rule(mode, library_check, discovered)
     headline_zh = _build_headline(
         mode, status, main_count, typed_count, temp_count, missing_pdf_count,
-        library_check, discovered, inputs_unchanged=inputs_unchanged,
+        library_check, discovered, low_conf_count=len(low_confidence_items),
+        inputs_unchanged=inputs_unchanged,
     )
 
     report = {
@@ -1766,10 +1948,12 @@ def run_quickstart(
             "live_fields": main_count,
             "typed_candidates": typed_count,
             "temporary_markers": temp_count,
+            "low_confidence_intervals": len(low_confidence_items),
             "missing_internal_pdfs": missing_pdf_count,
             "action_items": len(actions),
         },
         "action_items": actions,
+        "low_confidence_items": low_confidence_items,
         "citation_rows": rows,
         "discovered_libraries": discovered,
         "library_check": library_check,

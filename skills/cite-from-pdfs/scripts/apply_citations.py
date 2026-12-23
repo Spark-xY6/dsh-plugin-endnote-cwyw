@@ -28,8 +28,8 @@ from sync_to_endnote import require_closed_endnote, selected_pdfs, sha256_file, 
 
 CWYW = Path(__file__).resolve().parents[2] / "endnote-cwyw" / "scripts"
 sys.path.insert(0, str(CWYW))
-from audit_cwyw_docx import audit, parse_settings, restore_media_from_base
-from rebind_cwyw import document_citations, prepare_rebind, read_citations
+from audit_cwyw_docx import audit, parse_fields, parse_settings, restore_media_from_base
+from rebind_cwyw import document_citations, prepare_rebind, read_citations, summarize_rebind
 
 
 EQUIVALENT = {"doi", "pmid", "title_author_year", "title_variant"}
@@ -93,6 +93,7 @@ def apply(args, work, stage):
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
     with ZipFile(source) as package:
         settings = parse_settings(package.read("word/settings.xml")) if "word/settings.xml" in package.namelist() else {}
+        has_reflist = bool(parse_fields(package.read("word/document.xml"))["reference_list_fields"])
     style = plan.get("style") or settings.get("style_name")
     if not style:
         raise ValueError("Supply the required EndNote output style in the citation plan")
@@ -129,6 +130,7 @@ def apply(args, work, stage):
     )
     write_json(work / "resolved.json", sync)
     rebound = work / "rebound.docx"
+    rebind_summary = summarize_rebind(groups, sync, has_reflist=has_reflist)
     rebinding = prepare_rebind(source, rebound, groups, sync)
     base = rebound if rebinding else source
     pre_cwyw = work / "prepared.docx"
@@ -168,7 +170,8 @@ def apply(args, work, stage):
         "candidate": str(candidate.relative_to(stage)),
         "native_input_sha256": native_hash, "style": style,
         "require_superscript": require_superscript, "positions": expected_positions,
-        "rebound_existing_citations": rebinding, "candidate_pdf_hashes": candidate_pdf_hashes,
+        "rebound_existing_citations": rebinding, "rebind_summary": rebind_summary,
+        "candidate_pdf_hashes": candidate_pdf_hashes,
         "verified_pages": verified_pages,
         "project_protected_hashes": project_hashes,
         "before_format": before_format.name, "before_format_sha256": sha256_file(before_format),
@@ -268,6 +271,7 @@ def finalize(work, ready):
         "new_record_ids": sync["new_record_ids"], "before_active_count": sync["before_active_count"],
         "after_active_count": sync["after_active_count"],
         "rebound_existing_citations": ready["rebound_existing_citations"],
+        "rebind_summary": ready.get("rebind_summary"),
         "verified_pages": ready["verified_pages"],
         "source_sha256": source_hash, "source_library_signature": signature, "word": proof,
         "status_scope": "Prepared citation placement, identity, source preservation and native formatting; see verification for untested operations",

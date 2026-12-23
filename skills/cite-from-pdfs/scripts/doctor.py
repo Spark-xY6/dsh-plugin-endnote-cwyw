@@ -29,7 +29,9 @@ if sys.platform == "win32":
 REQUIRED_IMPORTS = [
     "win32com.client",
     "win32gui",
+    "win32file",
     "win32process",
+    "win32api",
     "pymupdf" if importlib.util.find_spec("pymupdf") else "fitz",
     "docx",
     "lxml",
@@ -306,6 +308,13 @@ def run_doctor(enl: Path | None, pdf_dir: Path | None) -> dict[str, object]:
         "pdf_dir_valid_if_supplied": pdf_ok,
     }
     warnings: list[str] = []
+    failed_win32 = [mod for mod in REQUIRED_IMPORTS if mod.startswith("win32") and not import_results.get(mod, True)]
+    if failed_win32:
+        warnings.append(
+            "pywin32 native DLL import failed ("
+            + ", ".join(failed_win32)
+            + "); check site-packages/pywin32.pth (or load via site.addsitedir) before running native desktop scripts."
+        )
     if any(p.get("is_hidden_automation") for p in running_procs):
         warnings.append("Hidden /Automation -Embedding WINWORD.EXE process detected; verify before formatting.")
     if any(str(p.get("name", "")).casefold() == "endnote.exe" for p in running_procs):

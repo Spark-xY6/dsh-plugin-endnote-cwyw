@@ -270,7 +270,7 @@ def format_ris_entry(item: dict[str, object]) -> str:
         else:
             name = str(author).strip()
         if name:
-            lines.append(f"AU  - {name}")
+            lines.append(f"AU  - {' '.join(name.split())}")
     if item.get("journal"):
         lines.append(f"JO  - {str(item['journal']).strip()}")
     if item.get("year"):
@@ -281,14 +281,16 @@ def format_ris_entry(item: dict[str, object]) -> str:
         lines.append(f"IS  - {str(item['issue']).strip()}")
     pages = str(item.get("pages", "")).strip()
     if pages:
-        if "-" in pages:
-            sp, ep = pages.split("-", 1)
-            lines.append(f"SP  - {sp.strip()}")
-            lines.append(f"EP  - {ep.strip()}")
-        else:
-            lines.append(f"SP  - {pages}")
+        parts = re.split(r"[-–]", pages, maxsplit=1)
+        lines.append(f"SP  - {' '.join(parts[0].split())}")
+        if len(parts) == 2 and parts[1].strip():
+            lines.append(f"EP  - {' '.join(parts[1].split())}")
     if item.get("doi"):
         lines.append(f"DO  - {str(item['doi']).strip()}")
+    pmid = str(item.get("pmid") or "").strip()
+    if pmid:
+        lines.append(f"AN  - PMID: {pmid}")
+        lines.append(f"UR  - https://pubmed.ncbi.nlm.nih.gov/{pmid}/")
     if item.get("abstract"):
         clean_abs = _truncate_abstract(item["abstract"])
         if clean_abs:

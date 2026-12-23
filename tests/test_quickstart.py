@@ -343,6 +343,68 @@ class QuickstartTests(unittest.TestCase):
         if sys.platform == "win32":
             self.assertIsInstance(quickstart.is_endnote_running(), bool)
 
+    def test_quickstart_tilde_ranges_dimensional_intervals_and_pywin32_check(self):
+        docx = create_docx(self.root / "mixed_tilde.docx")
+        add_body_paragraph(
+            docx,
+            '<w:p><w:r><w:t>参见文献[22~25]和[22～25]。风速区间为 [2, 5] m/s。</w:t></w:r></w:p>',
+        )
+        out_dir = self.root / "out-tilde"
+        report = quickstart.run_quickstart(docx=docx, auto_discover=False, out_dir=out_dir, _endnote_running=False)
+        self.assertEqual(report["status"], "REVIEW")
+        self.assertEqual(report["counts"]["typed_candidates"], 2)
+        self.assertEqual(report["counts"]["low_confidence_intervals"], 1)
+        self.assertEqual(report["low_confidence_items"][0]["unit"], "m/s")
+        typed = [r for r in report["citation_rows"] if r["kind"] == "typed_candidate"]
+        self.assertEqual([r["display"] for r in typed], ["[22~25]", "[22～25]"])
+        intervals = [r for r in report["citation_rows"] if r["kind"] == "dimensional_interval"]
+        self.assertEqual([(r["display"], r["status"]) for r in intervals], [("[2, 5]", "LOW_CONFIDENCE")])
+
+        html_text = (out_dir / "report.html").read_text(encoding="utf-8")
+        md_text = (out_dir / "report.md").read_text(encoding="utf-8")
+        self.assertIn("低置信度提示 · 带量纲数值区间", html_text)
+        self.assertIn('data-filter="dimensional_interval"', html_text)
+        self.assertIn("低置信度提示：带量纲数值区间", md_text)
+
+        real_import = quickstart.importlib.import_module
+
+        def fail_win32file(name, *args, **kwargs):
+            if name == "win32file":
+                raise ImportError("simulated missing win32file DLL")
+            return real_import(name, *args, **kwargs)
+
+        with patch.object(quickstart.sys, "platform", "win32"), \
+             patch.object(quickstart.importlib, "import_module", side_effect=fail_win32file):
+            self.assertFalse(quickstart._pywin32_imports_ok())
+
+    def test_quickstart_rebound_intermediate_stage_and_source_target_mapping(self):
+        base = create_docx(self.root / "base_17.docx", library_id="source-X", record_id=17)
+        rebound = create_docx(self.root / "rebound_827.docx", library_id="source-X", record_id=17)
+        with ZipFile(rebound, "r") as src:
+            members = {n: src.read(n) for n in src.namelist()}
+        doc_xml = members["word/document.xml"].decode("utf-8")
+        start = doc_xml.index('<w:r><w:fldChar w:fldCharType="begin"/></w:r>')
+        end = doc_xml.index('<w:r><w:fldChar w:fldCharType="end"/></w:r>') + len('<w:r><w:fldChar w:fldCharType="end"/></w:r>')
+        members["word/document.xml"] = (
+            doc_xml[:start] + '<w:r><w:t>{Example, 2024 #827}</w:t></w:r>' + doc_xml[end:]
+        ).encode("utf-8")
+        with ZipFile(rebound, "w") as dst:
+            for n, d in members.items():
+                dst.writestr(n, d)
+
+        out_dir = self.root / "out-rebound"
+        report = quickstart.run_quickstart(
+            docx=rebound, base=base, auto_discover=False, out_dir=out_dir, _endnote_running=False,
+        )
+        self.assertEqual(report["status"], "REVIEW")
+        action_ids = {a["id"]: a for a in report["action_items"]}
+        self.assertIn("ACT-STAGE-STALE-REFLIST", action_ids)
+        self.assertIn("源 #17 → 目标 #827", action_ids["ACT-TEMP-1"]["title_zh"])
+        temp_row = next(r for r in report["citation_rows"] if r["kind"] == "temporary")
+        self.assertEqual(temp_row["previous_display"], "1")
+        self.assertTrue(temp_row["display_changed"])
+        self.assertIn("源 #17 → 目标 #827", temp_row["paper_summary"])
+
 
 if __name__ == "__main__":
     unittest.main()
