@@ -11,15 +11,38 @@
 - **继续改稿**。通过 EndNote 官方 Cite While You Write（CWYW）加载项在 Word 副本中插入可刷新的引文。合作者用不同文献库时按论文身份重新匹配，遇到记录冲突暂停确认。
 - **只读检查**。仅有 Word 文件也能排查手打编号、临时引文和带单位的区间。提供已关闭的库时可查附件，空文件和伪 PDF 会单独提示。打开首页只验证可读性，论文内容需另行核对。
 
-## 3 步安装，30 秒上手
+## 让本地 AI 助手一次安装两个技能
 
-**方式一｜通用智能体技能包（推荐：玻尔科学空间 / Codex / Claude Code 等）**
-1. 本地复测使用随附的 `endnote-cwyw-skills-0.13.1.zip`。公开版请到 [GitHub Releases](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases) 下载对应版本。
-2. 解压得到 `endnote-cwyw` 与 `cite-from-pdfs` 两个文件夹（每个文件夹内直接含 `SKILL.md`）。
-3. 放入你的技能目录（如工作空间 `.bohrium/skills/`、`.dsh/skills/` 或 `~/.agents/skills/`），在对话中输入 `/endnote-cwyw` 或 `/cite-from-pdfs` 即可触发。
+如果你的助手能访问 GitHub 并在本机安装技能，直接复制下面这段话。无需手动下载或寻找技能目录。
 
-**方式二｜DSH 命令行插件包**
-使用随附的 `dsh-plugin-endnote-cwyw-0.13.1.tgz`，或在仓库根目录运行 `npm pack`。安装其他版本时请替换下方文件名。
+```text
+请从 https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw 的 v0.13.1 版，把 skills/endnote-cwyw 和 skills/cite-from-pdfs 一起装到你的用户级技能目录。先检查两个目录，遇到重名就暂停，不要覆盖。装好后只运行内置演示，给我看确认单。
+```
+
+安装后新开一个对话，搜索 `endnote-cwyw` 和 `cite-from-pdfs`。前者检查 Word 引文、管理文献库，后者根据 PDF 原页补引。**两个目录需要放在同一层**，它们会相互调用。内置演示只用合成稿件，需要 Python 3.10 或更高版本，无需 Word 或 EndNote。
+
+## 其他安装方式
+
+以下方式任选一种。已经在用插件的用户可以继续使用。
+
+### 在玻尔打开现成的本地工作区
+
+1. 下载 [EndNote-Start.zip](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/download/v0.13.1/EndNote-Start.zip)，解压到新位置。
+2. 在玻尔·科学空间桌面端新建**本地任务**，选择能看到“开始使用”说明的 `EndNote-Start` 文件夹。两个技能已放在 `.bohrium/skills/` 下。
+3. 在新对话中选择 `endnote-cwyw`，发送“请运行内置演示，给我看确认单”。如果技能没有显示，请按“开始使用”里的提示检查当前客户端的项目技能目录。桌面端自动发现仍待实测。
+
+看到“上传云端”或“每次仅支持上传一个 Skill”时，请返回本地任务。工作区 ZIP 应当解压后打开，保密文稿和文献库请留在本机。
+
+### 加到已有项目
+
+- **能直接放入文件夹**　下载[通用双技能 ZIP](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/download/v0.13.1/endnote-cwyw-skills-0.13.1.zip)。解压后把两个目录一起复制到助手实际读取的技能目录。
+- **本地安装器一次只接收一个技能**　分别下载 [endnote-cwyw.zip](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/download/v0.13.1/endnote-cwyw.zip) 和 [cite-from-pdfs.zip](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/download/v0.13.1/cite-from-pdfs.zip)。两份都要安装，选择同一项目或同一用户范围。不要只复制 `SKILL.md`。
+
+### 安装玻尔本地插件
+
+下载 [dsh-plugin-endnote-cwyw-0.13.1.tgz](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/download/v0.13.1/dsh-plugin-endnote-cwyw-0.13.1.tgz)，**无需解压**。在桌面端选择「智能体广场」→「插件」→「添加插件」→「安装本地插件」，选择这个 TGZ 文件，在「我的插件」中启用它。
+
+使用 DSH 命令行时，可在下载目录运行对应命令。也可以在仓库根目录用 `npm pack` 自行打包。
 
 ```zsh
 # macOS
