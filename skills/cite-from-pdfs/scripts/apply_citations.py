@@ -21,7 +21,7 @@ from zipfile import ZipFile
 
 from _common import check_work_path, copy_sdb_snapshot, read_endnote_active_records, read_library_id, sdb_path_for_enl
 from inject_placeholders import inject_into_docx, locate_placements, read_manuscript
-from placement_evidence import verify_plan_evidence
+from placement_evidence import claim_review_issues, verify_plan_evidence
 from reference_identity import Identity, RecordIndex, compare
 from sync_to_endnote import require_closed_endnote, selected_pdfs, sha256_file, sync_candidate, tree_hashes, verify_library_contents
 
@@ -108,6 +108,10 @@ def apply(args, work, stage):
         args.catalog, [pdf_id for insertion in plan["insertions"] for pdf_id in insertion["pdf_ids"]], work,
     )
     verified_pages = verify_plan_evidence(plan, selected)
+    concerns = claim_review_issues(plan, verified_pages, getattr(args, "previous_plan", None))
+    if concerns:
+        problems = ", ".join(f"{row['insertion_id']} {row['reason']}" for row in concerns)
+        raise ValueError(f"Recheck the cited passages before import ({problems}). See the private preview.")
     if not existing and not selected:
         raise ValueError("No genuine or proposed citations to format")
 
@@ -312,6 +316,7 @@ def main():
     parser.add_argument("--docx", type=Path)
     parser.add_argument("--catalog", type=Path)
     parser.add_argument("--plan", type=Path)
+    parser.add_argument("--previous-plan", type=Path, help="Use the same prior plan as in the preview.")
     parser.add_argument("--work-dir", type=Path)
     parser.add_argument("--output-dir", type=Path)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -322,6 +327,8 @@ def main():
     parser.add_argument("--require-superscript", action="store_true")
     args = parser.parse_args()
     if args.publish_prepared is not None:
+        if args.previous_plan:
+            parser.error("Compare the previous plan during preview and --prepare-only, before native import")
         work = check_work_path(args.publish_prepared)
         receipt = (work / "ready.json").read_bytes()
         if not args.ready_sha256 or hashlib.sha256(receipt).hexdigest().upper() != args.ready_sha256.upper():

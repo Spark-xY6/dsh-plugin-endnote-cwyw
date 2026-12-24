@@ -44,6 +44,12 @@ Use a complete phrase in ordinary Word body or table text. A change of font or e
 
 Every newly placed PDF needs a `sources` entry. Page 1 is the first page of the file, including covers. Supply a short quotation from selectable page text. Preparation checks the actual PDF again, before starting an import. This check establishes where the words occur. The agent and reader judge whether those words support the claim. The review JSON contains bibliographic details; retain it with the private working files.
 
+### Revising a sentence
+
+Preserve insertion IDs across drafts. When revising, pass the same --previous-plan old-plan.json to the preview and preparation commands. A changed sentence reusing the same PDF, physical page and excerpt triggers review even when the new sentence is easy to locate. Compare it against the original page and update the evidence before import.
+
+Even without an earlier plan, a small substitution in near-identical text (for example a changed location, number or negation) can trigger review. Both checks run before library import. They do not judge general paraphrases, causality, or scientific validity. Inspect the private claim_review entries alongside verified_pages. A PASS only covers the requested technical checks. Claim support remains UNVERIFIED.
+
 ## Bibliographic identity
 
 - Re-index existing folders after upgrading. Old byline parses are ignored, while stable PDF IDs are retained. The first pass reads the PDFs again. Review the first author against the original page before importing.

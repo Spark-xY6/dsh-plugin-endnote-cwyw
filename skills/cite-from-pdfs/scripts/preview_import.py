@@ -16,7 +16,7 @@ from zipfile import BadZipFile, ZipFile
 
 from _common import (check_work_path, copy_sdb_snapshot, read_endnote_active_records,
                      read_library_id, sdb_path_for_enl, write_json_atomic)
-from placement_evidence import verify_plan_evidence
+from placement_evidence import claim_review_issues, verify_plan_evidence
 from inject_placeholders import locate_placements, read_manuscript
 from reference_identity import Identity, IdentityReview, RecordIndex, compare
 from sync_to_endnote import plan_import, require_closed_endnote, selected_pdfs, sha256_file
@@ -144,6 +144,9 @@ def make_preview(args):
         from library_registry import project_protection
         historical_ids, project_hashes = project_protection(args.project_config, source)
     hashes = {path: sha256_file(path) for path in (docx, source, database, args.catalog, args.plan)}
+    previous_plan = getattr(args, "previous_plan", None)
+    if previous_plan is not None:
+        hashes[previous_plan] = sha256_file(previous_plan)
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
     if not isinstance(plan, dict) or not isinstance(plan.get("insertions"), list):
         raise ValueError("Citation plan must be a JSON object containing an 'insertions' list")
@@ -214,6 +217,12 @@ def make_preview(args):
             report = forecast(existing, selected, read_endnote_active_records(snapshot), read_library_id(snapshot), historical_ids)
         else:
             report = {"status": "REVIEW", "scope": "import_preview", "review_reasons": ["No existing citations or selected PDFs"], "rows": [], "active_library_records": len(read_endnote_active_records(snapshot)), "target_library_id": read_library_id(snapshot), "planned_new_works": None}
+    concerns = claim_review_issues(plan, evidence, previous_plan)
+    report["claim_support"] = "UNVERIFIED"
+    report["claim_review"] = concerns
+    report["previous_plan_compared"] = previous_plan is not None
+    report["location_check"] = "REVIEW" if placement_errors or evidence_errors else "PASS"
+    report["scope_note"] = "Locations and quotations checked separately. Confirm that the evidence supports each claim."
     require_closed_endnote()
     for suffix in ("-wal", "-journal"):
         sidecar = database.with_name(database.name + suffix)
@@ -225,6 +234,8 @@ def make_preview(args):
         raise RuntimeError("Protected project document/config changed during preview")
 
     all_errors = placement_errors + evidence_errors
+    for issue in concerns:
+        all_errors.append(f"{issue['insertion_id']}: {issue['reason']} ({issue['pdf_id']}, p. {issue['page']})")
     if all_errors:
         report["status"] = "REVIEW"
         report["planned_new_works"] = None
@@ -245,6 +256,16 @@ def explain(report, language):
         lines = ["需要复核。请先处理下列问题，再预演一次。" if zh else
                  "Review required. Resolve these items and preview again."]
         lines.extend(report["review_reasons"])
+        for issue in report.get("claim_review", []):
+            label = issue["insertion_id"]
+            if issue["reason"] == "CHANGED_ANCHOR_SAME_EVIDENCE":
+                lines.append(f"{label} 目标句已经修改，仍沿用原摘录。请重新核对原页。" if zh else
+                             f"{label} The sentence changed while the excerpt stayed the same. Recheck the page.")
+            else:
+                delta = issue["difference"]
+                a, b = delta["manuscript"] or "∅", delta["excerpt"] or "∅"
+                lines.append(f"{label} 正文写的是「{a}」，原文摘录为「{b}」。请核对这处差异。" if zh else
+                             f"{label} Manuscript “{a}” differs from excerpt “{b}”. Check this change.")
         for row in report.get("rows") or []:
             for candidate in row.get("candidates") or []:
                 if candidate.get("different_fields"):
@@ -254,7 +275,8 @@ def explain(report, language):
                     lines.append(f"{row['id']} ↔ {candidate['source']} {candidate['id']} ({differences})")
         return "\n".join(lines)
     count = report["planned_new_works"]
-    lines = [f"预演通过，预计新增 {count} 篇文献。" if zh else f"Preview passed. New works planned: {count}."]
+    lines = [f"已核对插入位置、摘录和题录，预计新增 {count} 篇。请确认原文是否支持每个论断。" if zh else
+             f"Location, quotation and record checks passed. New works planned: {count}. Confirm support for each claim."]
     for row in report["rows"]:
         if row["decision"] == "reuse":
             action = ("复用库中记录" if zh else "reuse library record") + f" #{row['target_record_id']}"
@@ -284,12 +306,19 @@ def _format_markdown_report(report: dict) -> str:
         "# Citation Preview Report",
         "",
         f"- **Status**: `{report.get('status')}`",
+        "- Claim support is unverified. Compare each sentence with the original page before import.",
         f"- **Planned new library entries**: `{report.get('planned_new_works')}`",
         "",
     ]
     if report.get("review_reasons"):
         lines.extend(["## Review Required", ""])
         lines.extend(f"- {reason}" for reason in report["review_reasons"])
+        for issue in report.get("claim_review", []):
+            if "difference" in issue:
+                diff = issue["difference"]
+                lines.append(f"- {issue['insertion_id']} — manuscript “{diff['manuscript']}” / excerpt “{diff['excerpt']}”")
+            elif "previous_anchor" in issue:
+                lines.append(f"- {issue['insertion_id']} — same excerpt as for “{issue['previous_anchor']}”")
         lines.append("")
     if report.get("placements"):
         lines.extend(["## Placements & Evidence", ""])
@@ -312,6 +341,7 @@ def main(argv=None):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--explain", choices=("zh", "en"), help="Show a private, readable review with manuscript text in this terminal.")
     parser.add_argument("--project-config", type=Path)
+    parser.add_argument("--previous-plan", type=Path, help="Check for revised sentences still using the earlier quotation.")
     parser.add_argument("--report-md", type=Path, help="Optional Markdown preview path for human review.")
     args = parser.parse_args(argv)
     output = check_work_path(args.output, ".json")
@@ -324,6 +354,7 @@ def main(argv=None):
         report = make_preview(args)
     except (KeyError, TypeError, ValueError, AttributeError, IndexError, RuntimeError, OSError, sqlite3.Error, BadZipFile, SyntaxError) as error:
         report = {"status": "REVIEW", "scope": "import_preview", "review_reasons": [str(error)],
+                  "claim_support": "UNVERIFIED", "location_check": "UNVERIFIED",
                   "rows": [], "planned_new_works": None}
     write_json_atomic(output, report)
     if report_md:
@@ -331,7 +362,8 @@ def main(argv=None):
     if args.explain:
         print(explain(report, args.explain))
     else:
-        print(json.dumps({"status": report["status"], "planned_new_works": report["planned_new_works"]}))
+        print(json.dumps({"status": report["status"], "planned_new_works": report["planned_new_works"],
+                          "claim_support": report["claim_support"], "location_check": report["location_check"]}))
     return 0 if report["status"] == "PASS" else 1
 
 

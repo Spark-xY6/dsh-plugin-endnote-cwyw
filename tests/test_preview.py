@@ -15,6 +15,8 @@ from docx import Document
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills" / "cite-from-pdfs" / "scripts"))
 import preview_import
+import apply_citations
+from placement_evidence import claim_review_issues
 from sync_to_endnote import sha256_file
 
 
@@ -108,6 +110,73 @@ class PreviewTests(unittest.TestCase):
                     self.assertIn("PDF 第 1 页", preview_import.explain(report, "zh"))
                 else:
                     self.assertIn("quotation", report["review_reasons"][0])
+
+    def test_revised_claim_shows_difference_and_stops_before_library_write(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            docx, pdf = root / "draft.docx", root / "article.pdf"
+            excerpt = "Mean June rainfall at North Pier was 18 mm."
+            changed = excerpt.replace("North", "South")
+            doc = Document()
+            doc.add_paragraph(changed)
+            doc.save(docx)
+            with fitz.open() as paper:
+                paper.new_page().insert_text((30, 40), excerpt)
+                paper.save(pdf)
+            enl = root / "sample.enl"
+            enl.write_bytes(b"marker")
+            db = enl.with_suffix(".Data") / "sdb" / "sdb.eni"
+            db.parent.mkdir(parents=True)
+            with closing(sqlite3.connect(db)) as conn:
+                conn.executescript("CREATE TABLE refs(id INTEGER, title TEXT);"
+                                   "CREATE TABLE misc(code INTEGER, subcode INTEGER, value TEXT);"
+                                   "INSERT INTO misc VALUES (14,0,'example-fixture');")
+            catalog, plan, old = root / "catalog.json", root / "new.json", root / "old.json"
+            catalog.write_text(json.dumps({"items": [record("P1", pdf_path=str(pdf), pdf_sha256=sha256_file(pdf))]}))
+            source = {"pdf_id": "P1", "page": 1, "quote": excerpt}
+            placement = {"anchor_text": changed, "pdf_ids": ["P1"], "sources": [source],
+                         "rationale": "Survey", "insertion_id": "S1"}
+            plan.write_text(json.dumps({"style": "Nature", "insertions": [placement]}))
+            old.write_text(json.dumps({"insertions": [dict(placement, anchor_text=excerpt)]}))
+            args = SimpleNamespace(enl=enl, docx=docx, plan=plan, catalog=catalog, work_dir=root / "work",
+                                   require_superscript=False)
+            with patch.object(preview_import, "require_closed_endnote"):
+                r = preview_import.make_preview(args)
+                self.assertEqual((r["status"], r["location_check"], r["claim_support"]),
+                                 ("REVIEW", "PASS", "UNVERIFIED"))
+                self.assertEqual(r["verified_pages"][0]["quote"], excerpt)
+                self.assertIsNone(r["planned_new_works"])
+                self.assertIn("South", preview_import.explain(r, "zh"))
+                self.assertIn("North", preview_import.explain(r, "zh"))
+                args.previous_plan = old
+                r = preview_import.make_preview(args)
+                self.assertTrue(r["previous_plan_compared"])
+                self.assertEqual({issue["reason"] for issue in r["claim_review"]},
+                                 {"NEAR_COPY_DIFFERENCE", "CHANGED_ANCHOR_SAME_EVIDENCE"})
+            with patch.object(apply_citations, "require_closed_endnote"), patch.object(apply_citations, "sync_candidate") as sync:
+                with self.assertRaisesRegex(ValueError, "NEAR_COPY_DIFFERENCE"):
+                    apply_citations.apply(args, args.work_dir, root / "stage")
+                sync.assert_not_called()
+
+    def test_claim_warnings_are_narrow_and_prior_plan_finds_paraphrase_drift(self):
+        def compare(anchor, quote, old=None):
+            return claim_review_issues({"insertions": [{"anchor_text": anchor}]},
+                                       [{"insertion_id": "C01", "pdf_id": "A", "page": 1, "quote": quote}], old)
+        for a, b in [("Rainfall was 19 mm.", "Rainfall was 18 mm."),
+                     ("The effect was not significant.", "The effect was significant."),
+                     ("南码头的降水为18毫米。", "北码头的降水为18毫米。")]:
+            self.assertEqual(compare(a, b)[0]["reason"], "NEAR_COPY_DIFFERENCE")
+        a = "Mean January rainfall at South Pier was 27 mm."
+        b = "The South Pier survey recorded 27 mm of mean rainfall in January."
+        self.assertFalse(compare(a, b))
+        self.assertFalse(compare(a, a))
+        with tempfile.TemporaryDirectory() as td:
+            old = Path(td) / "earlier.json"
+            old.write_text(json.dumps({"insertions": [{"anchor_text": "A prior sentence.",
+                                                        "sources": [{"pdf_id": "A", "quote": b, "page": 1}]}]}))
+            self.assertEqual(compare(a, b, old)[0]["reason"], "CHANGED_ANCHOR_SAME_EVIDENCE")
+            self.assertFalse(compare(a, "Fresh excerpt from the same source.", old))
 
     def test_shared_locator_ambiguous_stale_and_explicit_occurrence(self):
         maps = [("Same claim.", []), ("Same claim.", [])]

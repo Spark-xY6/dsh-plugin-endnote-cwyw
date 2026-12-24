@@ -1,6 +1,7 @@
 """Check a proposed quotation on its physical PDF page before library import."""
 
 from contextlib import ExitStack
+import json
 import re
 import unicodedata
 
@@ -21,6 +22,68 @@ _EVIDENCE_PUNCT_TRANS = str.maketrans({
 def page_text(value):
     value = unicodedata.normalize("NFKC", value).replace("\u00ad", "").translate(_EVIDENCE_PUNCT_TRANS)
     return " ".join(re.sub(r"(?<=\w)-[ \t]*\r?\n[ \t]*(?=\w)", "", value).split())
+
+
+def _words(value):
+    # Compare Han characters individually and preserve signs, decimals and comparators.
+    return re.findall(r"[\u3400-\u9fff]|[+\-]?\d+(?:\.\d+)?|[^\W\d_\u3400-\u9fff]+|[<>≤≥%]",
+                      page_text(value))
+
+
+def _near_copy_change(anchor, excerpt):
+    """Detect a narrow edit inside otherwise matching text, not general entailment."""
+    left, right = _words(anchor), _words(excerpt)
+    if left == right or min(len(left), len(right)) < 4:
+        return None
+    prefix = 0
+    limit = min(len(left), len(right))
+    while prefix < limit and left[prefix].casefold() == right[prefix].casefold():
+        prefix += 1
+    suffix = 0
+    while suffix < limit - prefix and left[-1 - suffix].casefold() == right[-1 - suffix].casefold():
+        suffix += 1
+    a, b = left[prefix:len(left)-suffix], right[prefix:len(right)-suffix]
+    if not (a or b) or max(len(a), len(b)) > 2 or prefix + suffix < 3:
+        return None
+    if not (a and b) and not any(re.search(r"\d|[<>≤≥%]|[无未不非否]", w) or
+                                 w.casefold() in {"no", "not", "never", "without", "only", "neither"}
+                                 for w in a + b):
+        return None
+    return {"manuscript": " ".join(a), "excerpt": " ".join(b)}
+
+
+def _source_key(row):
+    return str(row["pdf_id"]), str(row["page"]), page_text(row["quote"])
+
+
+def claim_review_issues(plan, verified_pages, previous_plan=None):
+    """Keep a located quote visible even when the author must revisit the pairing."""
+    previous = {}
+    if previous_plan is not None:
+        old = json.loads(previous_plan.read_text(encoding="utf-8-sig"))
+        if not isinstance(old, dict) or not isinstance(old.get("insertions"), list):
+            raise ValueError("Invalid previous citation plan")
+        for i, item in enumerate(old["insertions"], 1):
+            label = str(item.get("insertion_id") or f"C{i:02d}")
+            if label in previous or not item.get("anchor_text") or not isinstance(item.get("sources"), list):
+                raise ValueError(f"{label}: invalid or repeated placement in previous plan")
+            previous[label] = (page_text(item["anchor_text"]), {_source_key(s) for s in item["sources"]})
+    anchors = {str(item.get("insertion_id") or f"C{i:02d}"): item.get("anchor_text")
+               for i, item in enumerate(plan["insertions"], 1) if isinstance(item, dict)}
+    issues = []
+    for page in verified_pages:
+        label = str(page["insertion_id"])
+        anchor = anchors.get(label)
+        if not isinstance(anchor, str) or not anchor.strip():
+            continue  # Placement validation already handles missing anchors.
+        issue = {"insertion_id": label, "pdf_id": page["pdf_id"], "page": page["page"]}
+        prior = previous.get(label)
+        if prior and page_text(anchor) != prior[0] and _source_key(page) in prior[1]:
+            issues.append(dict(issue, reason="CHANGED_ANCHOR_SAME_EVIDENCE", previous_anchor=prior[0]))
+        delta = _near_copy_change(anchor, page["quote"])
+        if delta:
+            issues.append(dict(issue, reason="NEAR_COPY_DIFFERENCE", difference=delta))
+    return issues
 
 
 def _parse_page_spec(page: object) -> tuple[int, int] | None:
