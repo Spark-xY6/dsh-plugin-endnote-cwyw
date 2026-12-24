@@ -13,7 +13,7 @@
 
 ## 3 步安装，30 秒上手
 
-**方式一｜通用智能体技能包（推荐：玻尔科学空间 / Codex / Claude Code 等）**
+**方式一｜通用智能体技能包（推荐：玻尔科学空间 / Claude Code 等）**
 1. 前往 [GitHub Release v0.13.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.13.0) 下载 `endnote-cwyw-skills-0.13.0.zip`（与仓库逐字节一致）。
 2. 解压得到 `endnote-cwyw` 与 `cite-from-pdfs` 两个文件夹（每个文件夹内直接含 `SKILL.md`）。
 3. 放入你的技能目录（如工作空间 `.bohrium/skills/`、`.dsh/skills/` 或 `~/.agents/skills/`），在对话中输入 `/endnote-cwyw` 或 `/cite-from-pdfs` 即可触发。

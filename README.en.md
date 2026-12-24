@@ -13,7 +13,7 @@ A cross-platform **Windows & macOS** assistant covering the full academic citati
 
 ## Install in 3 Steps & Try in 30 Seconds
 
-**Option 1 — Standalone Skills Archive (Recommended: Bohrium / Codex / Claude Code / Agent CLIs)**
+**Option 1 — Standalone Skills Archive (Recommended: Bohrium / Claude Code / Agent CLIs)**
 1. Download `endnote-cwyw-skills-0.13.0.zip` from [GitHub Release v0.13.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.13.0).
 2. Unzip it to get `endnote-cwyw/` and `cite-from-pdfs/` (each containing `SKILL.md`).
 3. Copy both folders into your agent skill directory (e.g., `.bohrium/skills/`, `.dsh/skills/`, or `~/.agents/skills/`), then invoke `/endnote-cwyw` or `/cite-from-pdfs`.
