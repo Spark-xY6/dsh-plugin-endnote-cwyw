@@ -39,6 +39,7 @@ for _p in (str(SCRIPTS_DIR), str(CITE_SCRIPTS_DIR)):
 from _common import require_closed_pair, text as endnote_text
 from audit_cwyw_docx import audit as audit_cwyw
 from discover_library import discover as discover_libraries, is_link as is_reparse_or_link
+from pdf_check import check_pdf
 
 SCHEMA = "endnote-quickstart-triage/1"
 VERSION = "0.13.0"
@@ -450,6 +451,31 @@ def _write_demo_docx(path: Path, paragraphs_xml: list[str], style: str, record_i
         archive.writestr("word/settings.xml", settings_xml)
 
 
+def _demo_pdf() -> bytes:
+    """One printable synthetic page, including a valid cross-reference table."""
+    stream = b"BT /F1 12 Tf 24 200 Td (Demo attachment only - not the original article.) Tj ET\n"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 240] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"endstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    data = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, obj in enumerate(objects, 1):
+        offsets.append(len(data))
+        data.extend(b"%d 0 obj\n" % number + obj + b"\nendobj\n")
+    xref = len(data)
+    count = len(objects) + 1
+    data.extend(b"xref\n0 %d\n0000000000 65535 f \n" % count)
+    for offset in offsets:
+        data.extend(b"%010d 00000 n \n" % offset)
+    data.extend(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (count, xref))
+    return bytes(data)
+
+
 def create_demo_sandbox(out_dir: Path) -> tuple[Path, Path, Path]:
     demo_dir = out_dir / "demo-inputs"
     if demo_dir.exists():
@@ -477,6 +503,7 @@ def create_demo_sandbox(out_dir: Path) -> tuple[Path, Path, Path]:
             )
         conn.execute("CREATE TABLE misc (code INTEGER, subcode INTEGER, value TEXT)")
         conn.execute("INSERT INTO misc VALUES (14, 0, ?)", (DEMO_LIBRARY_ID,))
+        conn.execute("CREATE TABLE groups (group_id INTEGER, spec TEXT, members BLOB)")
         conn.execute("CREATE TABLE file_res (refs_id INTEGER, file_path TEXT, file_type INTEGER, file_pos INTEGER)")
         for rid, rec in DEMO_RECORDS.items():
             if rec["pdf_rel"]:
@@ -484,7 +511,7 @@ def create_demo_sandbox(out_dir: Path) -> tuple[Path, Path, Path]:
                 if rec["create_pdf"]:
                     pdf_target = demo_dir / "DemoLib.Data" / "PDF" / rec["pdf_rel"]
                     pdf_target.parent.mkdir(parents=True, exist_ok=True)
-                    pdf_target.write_bytes(b"%PDF-1.4\n% Synthetic demo attachment for Sandve et al. 2013\n%%EOF\n")
+                    pdf_target.write_bytes(_demo_pdf())
 
     earlier = demo_dir / "earlier-draft.docx"
     current = demo_dir / "collaborator-draft.docx"
@@ -556,7 +583,8 @@ def _load_library_summary_stdlib(snapshot: Path) -> tuple[str, int, list[tuple[i
     return lib_id, active_count, links
 
 
-def _classify_attachment_link(pdf_root: Path, root_resolved: Path, raw_stored: str) -> tuple[int, str, str, str]:
+def _classify_attachment_link(pdf_root: Path, root_resolved: Path, raw_stored: str,
+                              *, details: dict | None = None) -> tuple[int, str, str, str]:
     """Return (priority_rank, status_code, label_zh, rel_or_raw). Higher rank wins over lower safely."""
     raw = raw_stored.strip()
     normalized = raw.replace("\\", "/")
@@ -580,7 +608,11 @@ def _classify_attachment_link(pdf_root: Path, root_resolved: Path, raw_stored: s
         if not resolved.exists():
             return 1, "MISSING", f"库内记录有链接但缺少文件（{raw}）", raw
         if resolved.is_file() and resolved.suffix.casefold() == ".pdf":
-            return 3, "PRESENT", f"库内 PDF 完好（{normalized}）", normalized
+            probe = check_pdf(resolved)
+            if details is not None:
+                details.update(probe)
+            rank = 3 if probe["status"] == "PRESENT" else 2
+            return rank, probe["status"], f"{probe['label_zh']}（{normalized}）", normalized
         return 2, "NOT_PDF", f"非 PDF 附件（{normalized}）", normalized
     except OSError:
         return 1, "MISSING", f"附件无法读取（{raw}）", raw
@@ -593,31 +625,35 @@ def _inspect_pdf_presence(enl: Path, links: list[tuple[int, str, int, int]], cit
     root_unsafe = _is_linked_path(pdf_root)
 
     outcomes: dict[int, list[tuple[int, str, str, str]]] = {rid: [] for rid in cited_ids}
+    checks = {rid: [] for rid in cited_ids}
     for rid, stored, kind, _ in links:
         if kind != 1 or rid not in cited_ids:
             continue
-        if root_unsafe:
-            outcomes[rid].append((4, "UNSAFE_LINK", ".Data/PDF 目录本身为符号链接或云端占位", stored.strip()))
-        else:
-            outcomes[rid].append(_classify_attachment_link(pdf_root, root_resolved, stored))
+        detail = {"open_check": "UNVERIFIED", "content_match": "UNVERIFIED"}
+        result = ((4, "UNSAFE_LINK", ".Data/PDF 目录本身为符号链接或云端占位", stored.strip())
+                  if root_unsafe else _classify_attachment_link(pdf_root, root_resolved, stored, details=detail))
+        outcomes[rid].append(result)
+        checks[rid].append({**detail, "path": result[3], "status": result[1], "label_zh": result[2]})
 
     by_record: dict[int, dict[str, object]] = {}
     for rid in cited_ids:
         items = outcomes[rid]
         if not items:
-            by_record[rid] = {"status": "NO_LINK", "label_zh": "库内未挂 PDF 附件", "files": []}
+            by_record[rid] = {"status": "NO_LINK", "label_zh": "库内未挂 PDF 附件", "files": [], "checks": []}
             continue
         # Order-independent precedence: unsafe/external security defects (4) > present PDF (3) > non-PDF (2) > missing (1).
         best_rank = max(item[0] for item in items)
         chosen = next(item for item in items if item[0] == best_rank)
         label = chosen[2]
-        extra = [item[2] for item in items if item is not chosen and item[0] in (1, 2, 4)]
-        if extra and chosen[1] == "PRESENT":
-            label = f"{label}（另有一项：{extra[0]}）"
+        extra = [item[2] for item in items if item is not chosen and item[1] != "PRESENT"]
+        if extra:
+            label += "。另需核对：" + "、".join(extra)
         by_record[rid] = {
             "status": chosen[1],
             "label_zh": label,
             "files": [item[3] for item in items if item[3]],
+            "checks": checks[rid],
+            "needs_review": chosen[1] != "PRESENT" or bool(extra),
         }
     return by_record
 
@@ -863,7 +899,7 @@ def _build_triage_rows(
             att = attachments.get(str(rid))
             if att:
                 pdf_notes.append(f"#{rid}: {att['label_zh']}")
-                if att["status"] != "PRESENT":
+                if att["status"] != "PRESENT" or att.get("needs_review"):
                     missing_pdfs.append(f"#{rid}")
 
         f_errors = field_error_map.get(fidx, [])
@@ -890,26 +926,26 @@ def _build_triage_rows(
             next_zh = "Word 活引文内嵌题录完整，但因目标库读取受阻，身份未闭环核对"
         elif missing_pdfs:
             row_status = "REVIEW"
-            status_zh = "库内缺 PDF 附件"
-            next_zh = "文献身份已对齐，但缺库内 PDF：" + "、".join(missing_pdfs)
+            status_zh = "附件待核查"
+            next_zh = "请检查附件或链接 " + "、".join(missing_pdfs)
             actions.append({
                 "id": f"ACT-PDF-{fidx}",
                 "category": "missing_pdf",
                 "severity": "review",
-                "severity_zh": "缺附件提醒",
+                "severity_zh": "附件提醒",
                 "title_zh": f"第 {fidx} 处引文对应的文献附件异常或缺失（{', '.join(missing_pdfs)}）",
                 "location_zh": _location_zh(item),
                 "context": "; ".join(pdf_notes or rec_labels),
-                "reason_zh": "引文能随 EndNote 更新且论文身份相符，但接收方在 EndNote 中双击打不开安全可读的本地原文 PDF。",
+                "reason_zh": "至少有一个附件缺失、不可读或路径异常。请核对文件及对应论文，再决定是否替换。",
                 "reply_templates_zh": [
-                    f"记录 {', '.join(missing_pdfs)} 暂缺可用库内 PDF，请先核对已有本地 PDF 后在副本里挂接附件。",
+                    f"请检查记录 {', '.join(missing_pdfs)} 的附件，确认论文身份后再在副本中处理。",
                     f"记录 {', '.join(missing_pdfs)} 本次先保留现状，继续检查其他引文。",
                 ],
             })
         else:
             row_status = "PASS"
             status_zh = "真活引文 · 身份相符" if lib_verified_clean else "真活引文（含内嵌题录）"
-            next_zh = "可随 EndNote 刷新" + ("；已对齐旧稿改前显示" if before else "")
+            next_zh = "原生刷新待验证" + ("；已对齐旧稿改前显示" if before else "")
 
         rows.append({
             "kind": "live",
@@ -1190,7 +1226,7 @@ def _build_headline(
         return "检测到审计期间输入文件指纹发生变化，请不要采信本次输出并重新在关闭其他编辑窗口后运行。"
     if mode == "demo" and status != "FAIL":
         return (
-            f"体验样例已跑通（0 个外部依赖）：检出 {live_count} 处 EndNote 活引文（其中 #60 缺库内 PDF、#2470 附件完好）、"
+            f"体验样例已跑通（0 个外部依赖）：检出 {live_count} 处模拟 EndNote 活引文（其中 #60 缺库内 PDF、#2470 为演示附件）、"
             f"{typed_count} 处疑似手打 [99]（已保护 95% CI [1, 2] 与 values[3]），以及 {temp_count} 处未格式化临时标记。"
         )
     parts = [f"检出 {live_count} 处 EndNote 活引文"]
@@ -1209,9 +1245,11 @@ def _build_headline(
         elif library_check.get("reference_identity", {}).get("status") == "FAIL" and live_count:
             parts.append("存在与目标文献库不匹配的引文记录（需重绑）")
         elif missing_pdf_count:
-            parts.append(f"库身份已对齐，但 {missing_pdf_count} 篇被引文献缺可用库内 PDF")
+            parts.append(f"库身份已对齐，{missing_pdf_count} 篇被引文献缺少可用的库内 PDF 或链接不安全")
+        elif any(a.get("needs_review") for a in library_check.get("attachments_by_record", {}).values()):
+            parts.append("已找到库内 PDF，另有附件待核查")
         elif live_count:
-            parts.append("与目标库文献身份及已核附件一致")
+            parts.append("文献身份与目标库相符，已找到 PDF，附件内容待核对")
         else:
             parts.append("因正文中无活引文未执行库比对")
     elif discovered and discovered.get("candidates"):
@@ -1335,7 +1373,7 @@ def _render_markdown(report: dict) -> str:
         lines.append(
             f"| {_md_cell(row['location_zh'])} | `{_md_cell(row['display'])}` | `{_md_cell(row['previous_display'])}` | "
             f"{_md_cell(row['kind_zh'])} | {_md_cell(rids)} · {_md_cell(row['paper_summary'])} | "
-            f"{_md_cell(row['status_zh'])}：{_md_cell(row['next_step_zh'])} |"
+            f"{_md_cell(row['attachment_summary'])} · {_md_cell(row['status_zh'])}：{_md_cell(row['next_step_zh'])} |"
         )
     lines.extend([
         "",

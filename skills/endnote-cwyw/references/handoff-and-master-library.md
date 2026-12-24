@@ -20,7 +20,9 @@ The attachment inventory distinguishes these states:
 
 | State | Meaning |
 |---|---|
-| `PRESENT` | The stored relative path points to a regular `.pdf` file inside this library's `PDF` folder. This alone does not establish the paper's identity or successful PDF rendering. |
+| PRESENT | The internal PDF passed the basic file checks. For cited records, open_check records whether PyMuPDF could load page one (PASS) or was unavailable (UNVERIFIED). Paper content remains unverified. |
+| EMPTY_PDF / INVALID_PDF / SUSPECT_PDF | Empty file, wrong type, malformed trailer, or repair needed. Inspect the original and replace only on a verified copy. |
+| LOCKED_PDF / UNREADABLE_PDF | A password is required or the file could not be read. These do not satisfy a required attachment check. |
 | `MISSING` | An internal path is recorded but its file is absent. |
 | `EXTERNAL_PATH` | The link is absolute, drive-qualified or a URL. It is recorded but never followed by this checker. |
 | `UNSAFE_PATH` / `UNSAFE_LINK` | Traversal, symlink or reparse-point paths are not followed. |

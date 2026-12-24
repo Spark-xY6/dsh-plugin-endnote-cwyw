@@ -19,6 +19,8 @@ sys.path.insert(0, str(SCRIPTS))
 
 import audit_cwyw_docx
 import quickstart
+import audit_handoff
+import pdf_check
 from test_handoff import LIBRARY_ID, create_docx, create_library
 
 
@@ -344,6 +346,60 @@ class QuickstartTests(unittest.TestCase):
         self.assertNotIn("<script>alert(1)</script>", html_text)
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html_text)
         self.assertIn("Pipe \\| Title", md_text)
+
+    def test_pdf_detection_and_handoff_on_same_synthetic_library(self):
+        _, doc, enl = quickstart.create_demo_sandbox(self.root)
+        attach = enl.with_suffix(".Data") / "PDF" / quickstart.DEMO_RECORDS[60]["pdf_rel"]
+        attach.parent.mkdir()
+        for index, (value, expected) in enumerate([
+            (b"", "EMPTY_PDF"), (b"download failed", "INVALID_PDF"),
+            (b"<html>Error 403</html>", "INVALID_PDF"),
+            (quickstart._demo_pdf()[:-8], "SUSPECT_PDF"), (quickstart._demo_pdf(), "PRESENT"),
+        ]):
+            with self.subTest(index=index):
+                attach.write_bytes(value)
+                dest = self.root / f"probe-{index}"
+                r = quickstart.run_quickstart(docx=doc, enl=enl, out_dir=dest, _endnote_running=False)
+                a = r["library_check"]["attachments_by_record"]["60"]
+                self.assertEqual(a["status"], expected)
+                self.assertEqual(r["status"], "PASS" if expected == "PRESENT" else "REVIEW")
+                self.assertEqual(a["checks"][0]["content_match"], "UNVERIFIED")
+                self.assertEqual(a["checks"][0]["bytes"], len(value))
+                self.assertEqual(attach.read_bytes(), value)
+                self.assertNotIn("附件完好", r["headline_zh"])
+                for name in ("report.md", "report.html"):
+                    self.assertIn(a["label_zh"], (dest / name).read_text(encoding="utf8"))
+                h = audit_handoff.audit_handoff(doc, enl, require_cited_pdf=True)
+                self.assertEqual(h["required_checks"]["all_cited_records_have_internal_pdf"], expected == "PRESENT")
+                self.assertEqual(h["attachments"]["presence_counts"][expected], 2 if expected == "PRESENT" else 1)
+
+    def test_parser_absent_and_mixed_attachments(self):
+        enl = create_library(self.root, links=((1, "bad.pdf"), (1, "folder/paper.pdf")))
+        root = enl.with_suffix(".Data") / "PDF"
+        (root / "bad.pdf").write_bytes(b"")
+        with patch.object(pdf_check, "_parser", return_value=None):
+            r = quickstart.run_quickstart(docx=create_docx(self.root / "test.docx"), enl=enl,
+                                          out_dir=self.root / "check", _endnote_running=False)
+        item = r["library_check"]["attachments_by_record"]["1"]
+        self.assertEqual(r["status"], "REVIEW")
+        self.assertEqual(item["status"], "PRESENT")
+        self.assertIn("尚未验证能否打开", item["label_zh"])
+        self.assertIn("空附件", item["label_zh"])
+        self.assertEqual(r["counts"]["missing_internal_pdfs"], 0)
+        self.assertEqual([i["open_check"] for i in item["checks"]], ["UNVERIFIED", "UNVERIFIED"])
+
+    def test_optional_pdf_parser_first_page_and_locked(self):
+        parser = pdf_check._parser()
+        if parser is None:
+            self.skipTest("Optional PyMuPDF unavailable")
+        path = self.root / "document.pdf"
+        path.write_bytes(quickstart._demo_pdf())
+        self.assertEqual(pdf_check.check_pdf(path)["open_check"], "PASS")
+        with parser.open(path) as document:
+            self.assertIn("Demo attachment", document[0].get_text())
+            locked = self.root / "locked.pdf"
+            document.save(locked, encryption=parser.PDF_ENCRYPT_AES_256, user_pw="test", owner_pw="demo")
+        self.assertEqual(pdf_check.check_pdf(locked)["status"], "LOCKED_PDF")
 
     def test_missing_pdf_not_pdf_and_unsafe_paths(self):
         enl = create_library(

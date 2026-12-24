@@ -17,11 +17,12 @@ from zipfile import ZipFile
 SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "endnote-cwyw" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import audit_handoff as handoff
+from quickstart import _demo_pdf
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 LIBRARY_ID = "synthetic-library-1234"
 TITLE = "Preserving the transformation history of a demonstration workflow"
-PDF = b"%PDF-1.4\nSynthetic fixture for byte comparison only\n%%EOF"
+PDF = _demo_pdf()
 
 
 def create_library(root, name="Library", links=((1, "folder/paper.pdf"),), write_pdf=True):
@@ -112,6 +113,20 @@ class HandoffTests(unittest.TestCase):
         with closing(sqlite3.connect(handoff.sdb_path_for_enl(self.enl))) as connection, connection:
             connection.execute("UPDATE refs SET trash_state=1 WHERE id=1")
         self.assertEqual(handoff.audit_handoff(self.docx, self.enl)["status"], "FAIL")
+
+    def test_identical_broken_files_do_not_pass_strict_handoff(self):
+        attachment = self.enl.with_suffix(".Data") / "PDF" / "folder" / "paper.pdf"
+        for content, reason in ((b"", "EMPTY_PDF"), (b"download failed", "INVALID_PDF"),
+                                (b"%PDF-1.4\n%%EOF", "SUSPECT_PDF")):
+            with self.subTest(reason=reason):
+                attachment.write_bytes(content)
+                self.source.write_bytes(content)
+                result = handoff.audit_handoff(self.docx, self.enl, source_pdfs={1: [self.source]}, require_cited_pdf=True)
+                self.assertEqual(result["status"], "FAIL")
+                self.assertEqual(result["attachments"]["links"][0]["presence"], reason)
+                self.assertEqual(result["attachments"]["cited_records_without_internal_pdf"], [1])
+                self.assertEqual(result["source_pdf_verification"], "FAIL")
+                self.assertEqual(result["attachments"]["source_pdf_checks"][0]["mismatch_reason"], "UNUSABLE_INTERNAL_PDF")
 
     def test_wrong_source_or_attachment_bytes_fail(self):
         self.source.write_bytes(PDF + b"different")

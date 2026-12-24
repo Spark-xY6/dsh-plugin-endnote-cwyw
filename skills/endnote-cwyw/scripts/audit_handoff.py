@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cite-from-pdfs" / 
 from _common import check_work_path, copy_sdb_snapshot, read_endnote_active_records, read_library_id, sdb_path_for_enl
 from audit_cwyw_docx import audit
 from inspect_endnote_snapshot import group_name, parse_members
+from pdf_check import check_pdf
 from rebind_cwyw import document_citations
 
 
@@ -110,6 +111,7 @@ def attachment_path(pdf_root: Path, stored: object) -> tuple[str, Path | None]:
 def attachment_inventory(library: dict, cited: set[int], sources: dict[int, list[Path]]) -> dict:
     root = library["enl"].with_suffix(".Data") / "PDF"
     rows, linked, hashes, warnings = [], set(), {}, []
+    probes = {}
     source_hashes = {}
     source_frozen = {}
     for rid, paths in sources.items():
@@ -129,9 +131,19 @@ def attachment_inventory(library: dict, cited: set[int], sources: dict[int, list
         if kind != 1:
             continue
         status, path = attachment_path(root, stored)
+        probe = None
+        if status == "PRESENT":
+            # Keep attachment_path() strictly about paths for byte-preservation audits.
+            key = (path, rid in cited)
+            if key not in probes:
+                probes[key] = check_pdf(path, try_open=rid in cited)
+            probe = probes[key]
+            status = probe["status"]
         row = {"record_id": rid, "stored_path": str(stored), "file_position": position,
                "record_active": rid in library["records"], "cited": rid in cited,
                "presence": status, "source_match": "UNVERIFIED"}
+        if probe:
+            row["pdf_check"] = probe
         if path is not None:
             linked.add(path)
         if status == "PRESENT":
@@ -180,7 +192,8 @@ def attachment_inventory(library: dict, cited: set[int], sources: dict[int, list
             "cited_records_without_internal_pdf": missing_cited, "orphan_pdf_files": sorted(orphan_files),
             "source_pdf_checks": source_results, "source_files": source_frozen, "warnings": warnings,
             "checked_attachment_sha256": {str(path): sha for path, sha in hashes.items()},
-            "scope": "All PDF links inspected; file contents hashed only for explicitly supplied source records. "
+            "scope": "All internal PDFs screened for header and trailer. Cited PDFs also probed for first-page access when possible. "
+                     "File contents hashed only for explicitly supplied source records. "
                      "Source hashes prove byte equality to supplied files, not scientific support or independent source correctness."}
 
 
@@ -309,7 +322,8 @@ def audit_handoff(docx: Path, enl: Path, *, source_pdfs=None, require_cited_pdf=
                 if has_present and check["paper_identity_status"] == "PASS":
                     check["mismatch_reason"] = "ATTACHMENT_BYTES_DIFFER_SAME_PAPER_IDENTITY"
                 elif not has_present:
-                    check["mismatch_reason"] = "MISSING_INTERNAL_PDF"
+                    invalid = any(row["record_id"] == rid and "pdf_check" in row for row in attachments["links"])
+                    check["mismatch_reason"] = "UNUSABLE_INTERNAL_PDF" if invalid else "MISSING_INTERNAL_PDF"
                 else:
                     check["mismatch_reason"] = "PAPER_IDENTITY_OR_RECORD_MISMATCH"
             else:
