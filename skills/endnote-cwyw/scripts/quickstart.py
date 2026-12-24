@@ -967,9 +967,10 @@ def _build_triage_rows(
     for idx, cand in enumerate(inventory.get("candidates", []), 1):
         loc = _location_zh(cand)
         marker = cand["marker"]
+        ambiguous = cand.get("ambiguity") == "citation_or_index"
         rows.append({
             "kind": "typed_candidate",
-            "kind_zh": "疑似手打编号",
+            "kind_zh": "引文或数组下标" if ambiguous else "疑似手打编号",
             "paragraph": cand["paragraph"],
             "location_zh": loc,
             "display": marker,
@@ -988,10 +989,11 @@ def _build_triage_rows(
             "category": "typed_number",
             "severity": "review",
             "severity_zh": "待你确认",
-            "title_zh": f"疑似手打编号 {marker}（不会随 EndNote 更新）",
+            "title_zh": (f"{marker} 是引文还是数组下标？" if ambiguous else f"疑似手打编号 {marker}（不会随 EndNote 更新）"),
             "location_zh": loc,
             "context": cand["context"],
-            "reason_zh": f"{marker} 是直接敲进正文的普通文字，没有 EndNote 身份编码；即使库里恰好有同号记录也不会自动绑定。",
+            "reason_zh": ("编号紧贴英文单词，可能指向文末参考文献，也可能是数组下标。请对照上下文确认，原文保持不变。"
+                          if ambiguous else f"{marker} 是正文里的普通文字，没有 EndNote 身份编码。不会自动关联同号库记录。"),
             "reply_templates_zh": [
                 f"{loc} 的 {marker} 是普通数字，不是参考文献，请保持原样。",
                 f"{loc} 的 {marker} 要引用《请填写论文标题或 DOI》，请帮我在副本里转为真正的 EndNote 引文。",

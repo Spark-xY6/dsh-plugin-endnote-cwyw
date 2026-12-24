@@ -22,6 +22,8 @@ For example, a Word draft may have two editable fields and a separate sentence e
 
 ## Scope and automation
 
+Tight prose such as “published data[3]” stays in the review list with an ambiguity flag. Check the sentence and numbered bibliography before connecting it to a paper. Explicit programming contexts such as an array access, assignment or chained index remain filtered.
+
 The review recognizes numeric square brackets including full-width forms and halfwidth/fullwidth tilde ranges (`[22~25]`, `[22～25]`), some superscripts including inherited Word styles, and common temporary markers. It skips field results, deleted material and consecutive bracket-numbered rows following a recognized bibliography heading. It filters common array expressions, powers and statistical intervals (`95% CI [1, 2]`), and routes bracketed multi-number intervals followed by physical units (such as `[2, 5] m/s`, `[15~25] °C`) into `low_confidence_candidates` (preserving human confirmation without auto-deleting, while explicit citation cues such as `文献[2, 5] m/s` stay in `candidates`). These heuristics can miss citations or flag ordinary numbers. Check unusual styles, equations, text boxes, notes, headers, footers, author-date text and custom reference sections separately. Notes are checked only for temporary markers. No change-tracking decisions are applied.
 
 | Entry | Result | How to consume it |

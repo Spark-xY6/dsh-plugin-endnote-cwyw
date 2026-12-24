@@ -106,6 +106,23 @@ class CitationReviewTests(unittest.TestCase):
         self.assertEqual((data["status"], data["candidates"]), ("NO_CANDIDATES", []))
         self.assertEqual(self.cli()[0], 0)
 
+    def test_tight_prose_preserves_ambiguous_numbers_but_not_explicit_indexes(self):
+        data = self.draft(
+            paragraph("We reused the published data[3].")
+            + paragraph("We reused the published data [3].")
+            + "<w:p>" + run("Previous data") + run("[4") + run("–5].") + "</w:p>"
+            + paragraph("The array access was values[3].")
+            + paragraph("The array access was data[3].")
+            + paragraph("x[8] and df.data[3] and data[1][2] and data[2] = 1.")
+            + paragraph("数组 data[3]。据文献[4]。")
+            + paragraph("The reported values[12] were higher.")
+            + paragraph("References") + paragraph("[3] Example."))
+        self.assertEqual([(x["paragraph"], x["marker"]) for x in data["candidates"]],
+                         [(1, "[3]"), (2, "[3]"), (3, "[4–5]"), (7, "[4]"), (8, "[12]")])
+        self.assertEqual(data["candidates"][0]["ambiguity"], "citation_or_index")
+        self.assertNotIn("ambiguity", data["candidates"][1])
+        self.assertEqual(data["skipped_numbered_bibliography_rows"], 1)
+
     def test_interval_and_citation_in_one_paragraph(self):
         data = self.draft(paragraph("95% CI [1, 2]。另见文献[1, 2]。"))
         self.assertEqual([r["marker"] for r in data["candidates"]], ["[1, 2]"])

@@ -55,6 +55,32 @@ TRAILING_UNIT_UNAMBIGUOUS = re.compile(
 TRAILING_UNIT_WITH_CUE = re.compile(r"(?:us|m|s|g|L|K|V|A|W|J|N|h|米|秒|克|升)(?![A-Za-z])")
 INTERVAL = re.compile(r"(?:\bCI|\bIQR|\b(?:confidence|credible) interval|置信区间|可信区间|四分位距)\s*[:：=]?\s*$", re.I)
 INDEX = re.compile(r"(?:\b(?:values?|arr(?:ay)?|matrix|data|list|vec(?:tor)?|idx)|\b[a-z]|_[a-z_0-9]+)$", re.I)
+INDEX_CONTEXT = re.compile(
+    r"(?:\b(?:array|subscript|index(?:ing)?|element|access|code|python|numpy|vector|matrix|tensor)"
+    r"|数组|下标|索引|矩阵|代码)[^.!?。！？;\n\x00]{0,36}$", re.I,
+)
+PROSE_MODIFIER = re.compile(
+    r"\b(?:publish(?:ed)?|previous(?:ly)?|original|experimental|reported|existing|available|"
+    r"observed|reference|literature|survey|clinical|empirical|prior|public|measured)\s+$", re.I,
+)
+
+
+def index_usage(leading, trailing, raised):
+    """Distinguish an explicit subscript from an ambiguous noun in running text."""
+    match = INDEX.search(leading)
+    if not match:
+        return ""
+    prefix = leading[:match.start()]
+    if (INDEX_CONTEXT.search(prefix) or re.search(r"(?:[=+\-*/(]|->)\s*$|\w\.$", prefix)
+            or re.match(r"\s*(?:\[|[=+*/]|[!<>]=|\.([a-zA-Z_])|\+=|-=)", trailing)):
+        return "index"
+    word = match.group().casefold()
+    if word in {"data", "value", "values", "list", "matrix", "vector", "array"}:
+        if word == "data" or raised or PROSE_MODIFIER.search(prefix):
+            return "possible_index"
+    return "index"
+
+
 POWER = re.compile(r"(?:[0-9０-９=+×^/−-]|\b(?:[a-z]|[nµμmck]?m|mol|kg|mg|ml|sec|min|hr|day|Ca|Fe|Na|CO))$", re.I)
 EXCLUDED = {W + name for name in (
     "del", "moveFrom", "txbxContent", "fldSimple", "drawing", "pict", "object",
@@ -183,19 +209,27 @@ def trailing_unit(leading, trailing):
 def markers(text, alignments, temporary):
     """Mask known groups before scanning raised digits. Never expand ranges."""
     mask = list(text)
+    index_end = None
     for kind, pattern in (("temporary", temporary), ("bracket", BRACKETS)):
         for match in pattern.finditer("".join(mask)):
             start, end = match.span()
             mask[start:end] = ["\0"] * (end - start)
             leading = text[max(0, start - 80):start]
             if kind == "bracket":
-                if INTERVAL.search(leading) or INDEX.search(leading):
+                usage = index_usage(leading, text[end:end + 36], any(alignments[start:end]))
+                if usage == "index" or index_end == start:
+                    index_end = end
+                    continue
+                if INTERVAL.search(leading):
                     continue
                 if PAIR_INTERVAL_SEPARATORS.search(text[start:end]):
                     unit = trailing_unit(leading, text[end:end + 32])
                     if unit:
                         yield start, end, "dimensional_interval", unit
                         continue
+                if usage == "possible_index":
+                    yield start, end, "ambiguous_bracket", ""
+                    continue
             yield start, end, kind, ""
     styled = "".join(ch if alignments[i] else "\0" for i, ch in enumerate(mask))
     for kind, pattern, source in (("superscript", RAISED, styled),
@@ -232,6 +266,8 @@ def review(members, fields, temporary, headings):
                    "context": text[max(0, start - 36):min(len(text), end + 36)].replace("\0", "…"),
                    "tracked_insertion": any(revisions[start:end]),
                    "format_sources": sorted(set(alignments[start:end]) - {""})}
+            if kind == "ambiguous_bracket":
+                row.update(kind="bracket", ambiguity="citation_or_index")
             if kind == "temporary":
                 pending.append(row)
             elif kind == "dimensional_interval":

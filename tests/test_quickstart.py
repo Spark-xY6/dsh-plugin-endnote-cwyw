@@ -373,6 +373,17 @@ class QuickstartTests(unittest.TestCase):
                 self.assertEqual(h["required_checks"]["all_cited_records_have_internal_pdf"], expected == "PRESENT")
                 self.assertEqual(h["attachments"]["presence_counts"][expected], 2 if expected == "PRESENT" else 1)
 
+    def test_tight_citation_needs_review_even_with_a_verified_library(self):
+        doc = create_docx(self.root / "english.docx")
+        add_body_paragraph(doc, "<w:p><w:r><w:t>We reused the published data[3].</w:t></w:r></w:p>")
+        r = quickstart.run_quickstart(docx=doc, enl=create_library(self.root),
+                                     out_dir=self.root / "review", _endnote_running=False)
+        self.assertEqual(r["status"], "REVIEW")
+        self.assertEqual(r["counts"]["typed_candidates"], 1)
+        row = next(x for x in r["citation_rows"] if x["kind"] == "typed_candidate")
+        self.assertEqual(row["record_ids"], [])
+        self.assertIn("数组下标", row["kind_zh"])
+
     def test_parser_absent_and_mixed_attachments(self):
         enl = create_library(self.root, links=((1, "bad.pdf"), (1, "folder/paper.pdf")))
         root = enl.with_suffix(".Data") / "PDF"
