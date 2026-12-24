@@ -137,6 +137,9 @@ class QuickstartTests(unittest.TestCase):
         self.assertIn("内置 30 秒体验样例", html_text)
         self.assertIn("内置 30 秒体验样例", md_text)
         self.assertIn("## 二、文献库识别与核对状态", md_text)
+        self.assertIn("document.execCommand('copy') === true", html_text)
+        self.assertIn("复制失败，请手动复制", html_text)
+        self.assertIn("ta.readOnly = true", html_text)
         self.assertIsNone(re.search(r"<(?:script|link|img|iframe)\b[^>]+(?:src|href)\s*=\s*['\"]https?://", html_text, re.I))
         self.assertIsNone(re.search(r"url\(\s*['\"]?https?://", html_text, re.I))
         self.assertNotIn("95% CI [1, 2]", [r["display"] for r in typed])
@@ -440,6 +443,8 @@ class QuickstartTests(unittest.TestCase):
         code_bad, _, err_bad = self._run_cli("--docx", str(docx), "--out-dir", str(unsafe_data))
         self.assertEqual(code_bad, 2)
         self.assertIn(".Data", err_bad)
+        self.assertIn(str(self.root / "endnote-review"), err_bad)
+        self.assertFalse((self.root / "endnote-review").exists())
 
         unsafe_skills = Path(__file__).resolve().parents[1] / "skills" / "tmp-out"
         code_repo, _, _ = self._run_cli("--docx", str(docx), "--out-dir", str(unsafe_skills))

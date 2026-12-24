@@ -131,12 +131,16 @@ def validate_out_dir(out_dir: Path) -> Path:
     resolved = raw.resolve()
     if resolved.exists() and not resolved.is_dir():
         raise ValueError(f"Output path exists and is not a directory: {out_dir}")
-    if _has_unsafe_output_ancestor(raw) or _has_unsafe_output_ancestor(resolved):
-        raise ValueError(f"Output directory must be outside .Data and code directories: {out_dir}")
-    if (PLUGIN_ROOT and resolved.is_relative_to(PLUGIN_ROOT)) or any(
-        resolved.is_relative_to(folder) for folder in SKILL_ROOTS
-    ):
-        raise ValueError(f"Output directory must be outside the plugin and skill directories: {out_dir}")
+    def restricted(path):
+        return (_has_unsafe_output_ancestor(path)
+                or (PLUGIN_ROOT is not None and path.is_relative_to(PLUGIN_ROOT))
+                or any(path.is_relative_to(folder) for folder in SKILL_ROOTS))
+
+    if restricted(raw) or restricted(resolved):
+        hint = next((p / "endnote-review" for p in resolved.parents
+                     if p != p.parent and not restricted(p)), None)
+        example = f' Example: --out-dir "{hint}"' if hint else ""
+        raise ValueError(f"Output directory must be outside .Data, plugin and code directories: {out_dir}.{example}")
     return resolved
 
 
@@ -1614,6 +1618,8 @@ h3 {{ margin: 6px 0; font-size: 15.5px; font-weight: 700; overflow-wrap: anywher
 .copy-btn {{ background: var(--ink); color: #ffffff; border: none; border-radius: 7px; padding: 6px 12px;
   font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }}
 .copy-btn.copied {{ background: var(--pass-ink); }}
+.manual-copy {{ display: block; width: 100%; max-width: 100%; min-width: 0; margin-top: 6px;
+  font: inherit; padding: 6px; box-sizing: border-box; }}
 .toolbar {{ display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }}
 .filter-group {{ display: flex; flex-wrap: wrap; gap: 6px; }}
 .filter-btn {{ background: #f3f0ea; color: var(--ink); border: 1px solid var(--line); border-radius: 999px;
@@ -1748,35 +1754,50 @@ th {{ background: #f5f2ec; font-weight: 700; font-size: 12.5px; color: #334155; 
   }}
   document.querySelectorAll('.copy-btn').forEach(function (btn) {{
     btn.setAttribute('data-label', btn.textContent || '复制');
-    btn.addEventListener('click', function () {{
+    btn.setAttribute('aria-live', 'polite');
+    btn.addEventListener('click', async function () {{
       var text = btn.getAttribute('data-copy') || '';
-      function markCopied() {{
-        var orig = btn.getAttribute('data-label') || '复制';
-        if (btn._copyTimer) {{
-          clearTimeout(btn._copyTimer);
+      var orig = btn.getAttribute('data-label');
+      clearTimeout(btn._copyTimer);
+      btn.classList.remove('copied');
+      btn.disabled = true;
+      btn.textContent = '复制中…';
+      if (btn._manual) {{
+        btn._manual.remove();
+        btn._manual = null;
+      }}
+      var copied = false;
+      try {{
+        if (navigator.clipboard && navigator.clipboard.writeText) {{
+          await navigator.clipboard.writeText(text);
+          copied = true;
         }}
-        btn.textContent = '已复制';
-        btn.classList.add('copied');
-        btn._copyTimer = setTimeout(function () {{
-          btn.textContent = orig;
-          btn.classList.remove('copied');
-          btn._copyTimer = null;
-        }}, 1600);
-      }}
-      if (navigator.clipboard && navigator.clipboard.writeText) {{
-        navigator.clipboard.writeText(text).then(markCopied, fallbackCopy);
-      }} else {{
-        fallbackCopy();
-      }}
-      function fallbackCopy() {{
+      }} catch (error) {{ /* Local files may not have clipboard permission. */ }}
+      if (!copied) {{
         var ta = document.createElement('textarea');
         ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
+        ta.readOnly = true;
+        ta.className = 'manual-copy';
+        ta.setAttribute('aria-label', '请手动复制以下文字');
+        ta.rows = 3;
+        btn.insertAdjacentElement('afterend', ta);
+        ta.focus();
         ta.select();
-        try {{ document.execCommand('copy'); markCopied(); }} finally {{ document.body.removeChild(ta); }}
+        try {{ copied = document.execCommand('copy') === true; }} catch (error) {{ copied = false; }}
+        if (copied) ta.remove();
+        else btn._manual = ta;
       }}
+      btn.disabled = false;
+      if (!copied) {{
+        btn.textContent = '复制失败，请手动复制';
+        return;
+      }}
+      btn.textContent = '已复制';
+      btn.classList.add('copied');
+      btn._copyTimer = setTimeout(function () {{
+        btn.textContent = orig;
+        btn.classList.remove('copied');
+      }}, 1600);
     }});
   }});
 }})();
