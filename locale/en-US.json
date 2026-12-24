@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "EndNote Citation Triage & Cross-Library Handoff",
-    "description": "Start with a zero-setup 30s synthetic demo or whatever files you have on hand, and get a single offline HTML triage card: spot plain typed numbers alongside live EndNote fields, compare drafts, discover `.enl` libraries, verify identities/PDFs, and insert refreshable CWYW citations on copies.",
+    "title": "EndNote Library & Editable Word Citation Assistant",
+    "description": "Organize new PDFs and reference lists in an existing EndNote library, protect cited records, trace claims to source pages and add editable citations to a Word copy through the official add-in. Review typed numbers and reconnect citations across libraries.",
     "detail": "README.en.md"
   }
 }

@@ -5,9 +5,11 @@ description: Review mixed Word citations and compare drafts, check EndNote libra
 
 # EndNote CWYW
 
-**v0.13.0 · Zero-setup Quickstart (macOS & Windows)** — Read the [Mac workflow](references/macos-cwyw-workflow.md) before Mac desktop work, or [first-use guide](references/first-use.md) when onboarding a first-time user without asking them to hunt for `.enl` paths or install dependencies first.
+**v0.13.1 · Zero-setup Quickstart (macOS & Windows)** — Read the [Mac workflow](references/macos-cwyw-workflow.md) before Mac desktop work, or [first-use guide](references/first-use.md) when onboarding a first-time user without asking them to hunt for `.enl` paths or install dependencies first.
 
 Create real, refreshable EndNote fields through the official Word add-in. Treat visible citation text as insufficient evidence: a genuine result must contain EndNote field codes and embedded record metadata.
+
+Keep attachment presence, first-page access and paper identity separate. Read the per-file checks. In a minimal installation, explain that the PDF could not be opened for validation. Ask about ambiguous numbers such as “published data[3]” before any conversion.
 
 ## Quickstart: 30-second demo & auto-routed triage (`scripts/quickstart.py`)
 

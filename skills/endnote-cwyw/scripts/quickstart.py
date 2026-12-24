@@ -42,7 +42,7 @@ from discover_library import discover as discover_libraries, is_link as is_repar
 from pdf_check import check_pdf
 
 SCHEMA = "endnote-quickstart-triage/1"
-VERSION = "0.13.0"
+VERSION = "0.13.1"
 # A standalone ZIP has no repository root. Its grandparent may be the user's
 # entire project or Downloads folder, neither of which is plugin code.
 SKILL_ROOTS = (SCRIPTS_DIR.parent, CITE_SCRIPTS_DIR.parent)

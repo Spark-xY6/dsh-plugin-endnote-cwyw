@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-endnote-cwyw",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Review mixed Word citations, compare drafts, verify EndNote library identity and preserve editable citations on macOS and Windows.",
   "license": "MIT",
   "repository": {

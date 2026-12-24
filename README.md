@@ -1,34 +1,34 @@
 # EndNote 文献库与论文引文助手 (`dsh-plugin-endnote-cwyw`)
 
-[English](README.en.md) · [下载安装包 v0.13.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.13.0) · [版本历史](docs/CHANGELOG.md) · [验收记录](docs/evaluation.md)
+[English](README.en.md) · [下载安装包](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/latest) · [版本历史](docs/CHANGELOG.md) · [验收记录](docs/evaluation.md)
 
-面向科研写作的 **Windows / macOS** 双端助手，打通 **EndNote 长期理库 → 本地 PDF 原页核验与插引文 → 合作者异库 Word 稿重绑与混排排雷** 全流程。所有修改均在隔离副本上执行，生成可继续在 Word 里增删、投稿一键切换期刊格式的**真活引文**（官方 EndNote CWYW 域），原论文、原库与源 PDF 全程保持零改动。
+用自然语言整理已经在用的 **EndNote 文献库**，写稿时从库里找到支持一句话的 PDF 原页。确认原文后，助手在副本中更新文献库，通过官方加载项将引文写进 **Word**。作者可以继续增删引用、切换期刊样式，接手别人的稿件时也能把引文接回自己的库。
 
 ## 核心功能
 
-- **长期理库与精准翻文献**：忘了 `.enl` 放在哪也能在指定目录有界找出；支持把本地 PDF 文件夹或 DOI / PMID / 题名名单去重入库（护住正在写论文里已引用的记录，绝不误删），按作者、年份或原文话术直接定位到 PDF 物理页码与正文卡片。
-- **按 PDF 原页补插“真活引文”**：插入前先预演目标句、PDF 物理页与原话摘录，确认后再通过官方 EndNote CWYW 加载项写入副本；支持把静态数字转为真活域，交回的 Word 在 Win / Mac 上可随时切为 Nature、APA 7th、Annotated 等格式并重开不散架。
-- **合作者异库续写与混排排雷**：接手他人 Word 稿时按论文身份自动重绑（解决“同一个 `#60` 代表不同论文”的问题）；同时一并揪出不随 EndNote 更新的手打编号 `[99]`（含 `[22~25]` / `[22～25]` 波浪号范围）、未格式化临时标记 `{...}` 与缺 PDF 附件，故意放行 `95% CI [1, 2]`、`values[3]` 等常见非引文数字，并将 `[2, 5] m/s` 等带量纲区间单列低置信度确认（绝不自动删除）。
-- **零门槛开试与副本安全底线**：首次接触不必配齐桌面环境——仅凭 Python 3.10+ 标准库即可先跑 **30 秒内置体验样例** 或只读筛查任意 `.docx`，输出可离线打开、点按钮复制回复的一页式 HTML 体检单；写库操作统一排队、出错即停，绝不交假稿。
+- **维护长期库**。在限定目录中找到旧库，将新 PDF 或 DOI、PMID、题名名单与已有记录比对。去重前先查已登记的在写稿件，保护正在引用的记录。
+- **从原页补引**。按作者、年份或原文短语回到具体页码，把目标句和摘录放在一起核对。修订时可带上旧计划检查沿用的摘录，论断是否成立仍需作者确认。
+- **继续改稿**。通过 EndNote 官方 Cite While You Write（CWYW）加载项在 Word 副本中插入可刷新的引文。合作者用不同文献库时按论文身份重新匹配，遇到记录冲突暂停确认。
+- **只读检查**。仅有 Word 文件也能排查手打编号、临时引文和带单位的区间。提供已关闭的库时可查附件，空文件和伪 PDF 会单独提示。打开首页只验证可读性，论文内容需另行核对。
 
 ## 3 步安装，30 秒上手
 
 **方式一｜通用智能体技能包（推荐：玻尔科学空间 / Codex / Claude Code 等）**
-1. 前往 [GitHub Release v0.13.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.13.0) 下载 `endnote-cwyw-skills-0.13.0.zip`（与仓库逐字节一致）。
+1. 本地复测使用随附的 `endnote-cwyw-skills-0.13.1.zip`。公开版请到 [GitHub Releases](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases) 下载对应版本。
 2. 解压得到 `endnote-cwyw` 与 `cite-from-pdfs` 两个文件夹（每个文件夹内直接含 `SKILL.md`）。
 3. 放入你的技能目录（如工作空间 `.bohrium/skills/`、`.dsh/skills/` 或 `~/.agents/skills/`），在对话中输入 `/endnote-cwyw` 或 `/cite-from-pdfs` 即可触发。
 
 **方式二｜DSH 命令行插件包**
-下载同页的 `dsh-plugin-endnote-cwyw-0.13.0.tgz`（或在仓库根目录运行 `npm pack`）后安装：
+使用随附的 `dsh-plugin-endnote-cwyw-0.13.1.tgz`，或在仓库根目录运行 `npm pack`。安装其他版本时请替换下方文件名。
 
 ```zsh
 # macOS
-dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.13.0.tgz"
+dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.13.1.tgz"
 ```
 
 ```powershell
 # Windows
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.13.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.13.1.tgz').Path
 ```
 
 **装好后直接发一句就能用：**

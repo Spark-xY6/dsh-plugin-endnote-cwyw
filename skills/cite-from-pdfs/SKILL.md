@@ -5,11 +5,13 @@ description: "Use a PDF literature collection and a closed EndNote library to ad
 
 # Cite from PDFs
 
-**v0.13.0 (macOS & Windows)** — Use the [Mac workflow](../endnote-cwyw/references/macos-cwyw-workflow.md) for Mac preflight, Apple events, PDF import, Word confirmation and recovery, or run the sibling zero-setup triage (`../endnote-cwyw/scripts/quickstart.py --demo` / `--docx`) first if a new user only wants a 30-second check or needs help finding their library. Use adjacent skills, a verified project interpreter and local copies.
+**v0.13.1 (macOS & Windows)** — Use the [Mac workflow](../endnote-cwyw/references/macos-cwyw-workflow.md) for Mac preflight, Apple events, PDF import, Word confirmation and recovery, or run the sibling zero-setup triage (`../endnote-cwyw/scripts/quickstart.py --demo` / `--docx`) first if a new user only wants a 30-second check or needs help finding their library. Use adjacent skills, a verified project interpreter and local copies.
 
 If the user explicitly wants a list of titles, DOIs or PMIDs added to EndNote without supplying PDFs, use [batch bibliographic import](../endnote-cwyw/references/batch-bibliography.md). Metadata collection and deduplicated import do not require downloading full text. This does not waive the page-evidence requirements when placing a scientific citation in Word or authoring a full-text card.
 
 Given the PDF directory, old `.enl` with its paired `.Data`, and DOCX, complete the authorized citation update on copies. Provide the resulting Word and its matching updated library together. Existing genuine EndNote citations may be in the target library or in another EndNote library.
+
+When editing a previously planned claim, retain insertion IDs and pass the same `--previous-plan` to preview and preparation. Read `claim_review` and resolve every changed sentence against the paper. A located excerpt and a successful preview leave claim support unverified.
 
 For a first-time user, take the three paths in ordinary language and build the plan yourself. When they ask for a preview, show the exact target sentence, one-based main-document paragraph number, physical PDF page and reuse/add decision. The private `--explain zh` or `--explain en` option prints these details for a local review. Ask the user to resolve only genuinely ambiguous matches. Use the default compact output for shared logs.
 

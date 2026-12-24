@@ -1,8 +1,8 @@
 # EndNote Library & Editable Word Citation Assistant (`dsh-plugin-endnote-cwyw`)
 
-[简体中文](README.md) · [Download v0.13.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.13.0) · [Changelog](docs/CHANGELOG.md) · [Evaluation](docs/evaluation.md)
+[简体中文](README.md) · [Download](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/latest) · [Changelog](docs/CHANGELOG.md) · [Evaluation](docs/evaluation.md)
 
-A cross-platform **Windows & macOS** assistant covering the full academic citation lifecycle: **long-term EndNote library maintenance, PDF page-verified CWYW insertion, collaborator cross-library rebinding, and mixed-citation screening**. Every change happens on isolated copies using the official EndNote Cite While You Write (CWYW) add-in so collaborators keep truly editable citations while source documents, libraries, and PDFs stay untouched.
+Organize new papers in an existing **EndNote library**, locate passages in the original PDFs and add editable citations to a **Word** copy using the official Cite While You Write add-in. When a coauthor uses a different library, reconnect citations by publication identity. Check any flagged attachment, ambiguous number or changed claim before continuing.
 
 ## What It Covers
 
@@ -14,21 +14,21 @@ A cross-platform **Windows & macOS** assistant covering the full academic citati
 ## Install in 3 Steps & Try in 30 Seconds
 
 **Option 1 — Standalone Skills Archive (Recommended: Bohrium / Codex / Claude Code / Agent CLIs)**
-1. Download `endnote-cwyw-skills-0.13.0.zip` from [GitHub Release v0.13.0](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases/tag/v0.13.0).
+1. Use the supplied `endnote-cwyw-skills-0.13.1.zip` for local testing. See [GitHub Releases](https://github.com/Spark-xY6/dsh-plugin-endnote-cwyw/releases) for published builds.
 2. Unzip it to get `endnote-cwyw/` and `cite-from-pdfs/` (each containing `SKILL.md`).
 3. Copy both folders into your agent skill directory (e.g., `.bohrium/skills/`, `.dsh/skills/`, or `~/.agents/skills/`), then invoke `/endnote-cwyw` or `/cite-from-pdfs`.
 
 **Option 2 — DSH Plugin Bundle**
-Download `dsh-plugin-endnote-cwyw-0.13.0.tgz` from the same release (or run `npm pack` at repo root):
+Use the supplied `dsh-plugin-endnote-cwyw-0.13.1.tgz` or run `npm pack` at the repository root. Adjust the filename for other versions.
 
 ```zsh
 # macOS
-dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.13.0.tgz"
+dsh plugin --profile web add "$PWD/dsh-plugin-endnote-cwyw-0.13.1.tgz"
 ```
 
 ```powershell
 # Windows
-dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.13.0.tgz').Path
+dsh plugin --profile web add (Resolve-Path '.\dsh-plugin-endnote-cwyw-0.13.1.tgz').Path
 ```
 
 **Prompts you can send right away:**
